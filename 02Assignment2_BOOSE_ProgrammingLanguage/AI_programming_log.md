@@ -93,3 +93,52 @@ to check the BOOSE guide to confirm this is right.
 - Add provided BOOSE interfaces with Command, Evaluation and StoredProgram skeleton classes (Entry 1)
 - Add CommandFactory as a Singleton with a command registry (Factory pattern)
 - Add Parser that compiles each line and collects syntax errors with line numbers
+
+## Entry 2 – 23 Dec 2026 – feature1-basic-drawing (Claude Opus 5.5)
+### Prompt
+Next step: drawing. The BOOSE library must stay free of UI code, but commands need to draw.
+Using the provided ICanvas interface:
+1. Add a way for commands to reach the canvas through their StoredProgram (e.g. a Canvas
+   property), without the library depending on WinForms.
+2. Write AppCanvas in the BOOSEApp project: an ICanvas implementation that draws on a
+   Bitmap with System.Drawing, keeps the pen position (Xpos, Ypos) and colour, and returns
+   the Bitmap from getBitmap().
+3. Explain how this keeps the library testable (I want to unit test moveto and drawto
+   without a real window).
+Use XML comments on every class and method.
+### Response
+### Critique
+### Critique
+**What worked:** The design keeps the BOOSE library free of UI code: StoredProgram only
+knows the ICanvas interface, and the WinForms drawing is in AppCanvas in BOOSEApp. This
+means I can unit test drawing commands with a fake canvas instead of a real window.
+Both changes built first time.
+
+**Problems and flaws I found:**
+1. **Possible crash when the canvas is re-created.** AppCanvas.Set() disposes the old
+   Bitmap. If the form is still showing that Bitmap in the PictureBox, WinForms will try
+   to paint a disposed image and crash ("Parameter is not valid"). The form must give the
+   PictureBox the new Bitmap every time Set() is called.
+2. **No error for drawing off the canvas.** SetColour() checks its values, but MoveTo(),
+   DrawTo() and the shapes accept any coordinates, including negative ones. Anything
+   outside the canvas is silently cut off, so the user gets no message.
+3. **Tri() shape is invented.** ICanvas requires Tri(), but BOOSE has no triangle command,
+   so the AI chose its own shape (apex at top centre). It's unused for now.
+4. **getBitmap() returns object**, so the form must cast it to Bitmap. This keeps the
+   interface UI-independent, but a wrong cast would only fail at run time.
+5. **Hard-coded values:** the font (Segoe UI, 10) and pen width (1 pixel) are fixed.
+6. **A missing canvas is only found at run time.** StoredProgram.Canvas can be null; if
+   the front end forgets to set it, the first drawing command fails with "No canvas has
+   been set" instead of being caught earlier.
+7. **AppCanvas can't be tested by BOOSETests**, because BOOSEApp is Windows-only
+   (net10.0-windows) and the test project is net10.0. The AI pointed this out; I'll test
+   commands with a fake canvas instead.
+
+**My own note:** I committed AppCanvas before the StoredProgram/Command change, the
+opposite order to the AI's plan. It made no difference because AppCanvas doesn't use
+the new Canvas property.
+
+
+### Commit
+- Add AppCanvas: WinForms ICanvas implementation drawing on a Bitmap
+- Give StoredProgram an ICanvas property so commands can draw without UI dependencies
