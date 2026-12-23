@@ -1,0 +1,95 @@
+﻿# AI Programming Log – Component 2 (BOOSE)
+AI used: Claude Opus 5.5
+
+---
+## Entry 0 – 20–22 Dec 2026 – Setup guidance (Claude Opus 5.5)
+### Summary
+## Entry 0 – 20–22 Dec 2026 – Setup guidance (Claude Opus 5.5)
+### Summary
+
+### Full conversation
+[paste the share link to this chat here]
+### Full conversation
+[paste the share link to this chat here]
+
+---
+## Entry 1 – [date, time] – [branch]
+### Prompt
+Used Claude to guide me through setting up Component 2: reading the brief (V1.6),
+understanding what is required (this year BOOSE is written from scratch, not using
+BOOSE.dll), cloning the BOOSE-Docs repo for the interfaces, exceptions, cheat sheet
+and example programs, creating the setup-boose-solution branch, the BOOSEInterpreter
+solution (BOOSE library, BOOSEApp WinForms, BOOSETests MSTest, all .NET 10), the two
+log files, and adding the provided exception hierarchy. No BOOSE program code was
+generated in this session.
+### Response
+I'm writing a compiler and runtime for a small language called BOOSE, in C# (.NET 10),
+for my Advanced Software Engineering assignment. The language is described in the cheat
+sheet at C:\Users\WELCOME\Downloads\BOOSE-Docs\BOOSEcheatSheet.md. The interfaces in
+BOOSE\Interfaces and the exceptions in BOOSE\Exceptions are provided by my tutor and I
+MUST conform to them exactly – do not change those files.
+
+My solution (BOOSEInterpreter.slnx) has three projects:
+- BOOSE: a class library with no UI code (namespaces BOOSE.Interfaces, BOOSE.Exceptions,
+  BOOSE.Commands, BOOSE.BOOSEarchitecture)
+- BOOSEApp: a WinForms front end (multi-line TextBox, PictureBox, Run button)
+- BOOSETests: MSTest unit tests
+
+Requirements:
+- Two stages: first compile the whole program (each command's Compile) and report
+  syntax errors with line numbers; only if that succeeds, run it (each command's Execute)
+  and report runtime errors. Use the provided exceptions.
+- Commands are created by a factory (Factory pattern; I want the factory to be a Singleton).
+- It must be extensible: someone else should be able to add a new command class and
+  register it without changing the parser or runtime.
+
+For this FIRST step only, do NOT implement any commands yet. Please:
+1. Explain the architecture: how Parser, CommandFactory, StoredProgram, Command and
+   Evaluation fit together and which interface each implements.
+2. Create the skeleton classes the interfaces depend on so the BOOSE library compiles:
+   BOOSE.BOOSEarchitecture.StoredProgram, BOOSE.Commands.Command (abstract),
+   BOOSE.Commands.Evaluation (abstract), a CommandFactory and a Parser.
+   Use XML comments on every class and method. Then run dotnet build to check.
+3. List any assumptions you made or anything in the interfaces that looks odd.
+
+### Critique
+### Critique
+**What worked:** The skeleton built first time (all 3 projects succeeded) and conforms
+to the provided interfaces without changing them. The architecture is clear: Parser ->
+CommandFactory -> StoredProgram, with every command extending Command. The factory uses a
+registry (Register), so new commands can be added without changing the parser or runtime.
+
+**Problems and flaws I found in the AI's code:**
+1. **Non-BOOSE exceptions are not caught.** StoredProgram.Run() and Parser.ParseProgram()
+   only catch BOOSEException. EvaluateExpression() throws NotImplementedException, and a
+   command using int.Parse() could throw FormatException – neither is a BOOSEException,
+   so they would escape and crash the app instead of being reported to the user.
+   Fix planned: commands must convert such errors into CommandException.
+2. **Commas break parameters.** Command.Compile() splits on every comma, so
+   `write "Hello, world"` would be split into two parameters. Commands like write will
+   need to override Compile().
+3. **Assignment only works with spaces.** The parser detects "x = 5" but "x=5" becomes
+   the command word "x=5" and fails with "No such command". Needs fixing in the variables step.
+4. **Runtime errors lose their type.** Run() wraps every error in StoredProgramException,
+   so the UI can't tell a CanvasException from a CommandException. Acceptable for now
+   because the message keeps the line number and the original text.
+5. **No infinite-loop protection.** Run() will loop forever on a bad while loop and
+   freeze the UI. Needs a limit or a cancel option when loops are added.
+6. **Singleton side effects.** Because CommandFactory is a Singleton, commands registered
+   in one unit test stay registered for the others. Tests must not depend on the
+   registry being empty.
+7. **`null!` hides a possible crash.** Command.Program is set to null! so the compiler
+   doesn't warn, but calling Execute() before Set() would throw NullReferenceException.
+
+**Agreed with the AI's notes on the interfaces:** the ICommand comments for Compile and
+Execute look swapped; the interfaces use concrete classes (StoredProgram, Command), which
+reduces how swappable they are; and a Singleton conflicts with the ICommandFactory comment
+about inheriting from the factory, so I used registration instead.
+
+**Assumption to check:** the AI made variable and command names case-insensitive. I need
+to check the BOOSE guide to confirm this is right.
+
+### Commit
+- Add provided BOOSE interfaces with Command, Evaluation and StoredProgram skeleton classes (Entry 1)
+- Add CommandFactory as a Singleton with a command registry (Factory pattern)
+- Add Parser that compiles each line and collects syntax errors with line numbers

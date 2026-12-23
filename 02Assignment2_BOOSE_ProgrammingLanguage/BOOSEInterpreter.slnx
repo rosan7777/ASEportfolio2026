@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="BOOSE/BOOSE.csproj" />
+  <Project Path="BOOSEApp/BOOSEApp.csproj" />
+  <Project Path="BOOSETests/BOOSETests.csproj" />
+</Solution>
