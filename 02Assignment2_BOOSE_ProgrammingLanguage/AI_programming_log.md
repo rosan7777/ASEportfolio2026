@@ -53,4 +53,43 @@ For this FIRST step only, do NOT implement any commands yet. Please:
 3. List any assumptions you made or anything in the interfaces that looks odd.
 
 ### Critique
+### Critique
+**What worked:** The skeleton built first time (all 3 projects succeeded) and conforms
+to the provided interfaces without changing them. The architecture is clear: Parser ->
+CommandFactory -> StoredProgram, with every command extending Command. The factory uses a
+registry (Register), so new commands can be added without changing the parser or runtime.
+
+**Problems and flaws I found in the AI's code:**
+1. **Non-BOOSE exceptions are not caught.** StoredProgram.Run() and Parser.ParseProgram()
+   only catch BOOSEException. EvaluateExpression() throws NotImplementedException, and a
+   command using int.Parse() could throw FormatException – neither is a BOOSEException,
+   so they would escape and crash the app instead of being reported to the user.
+   Fix planned: commands must convert such errors into CommandException.
+2. **Commas break parameters.** Command.Compile() splits on every comma, so
+   `write "Hello, world"` would be split into two parameters. Commands like write will
+   need to override Compile().
+3. **Assignment only works with spaces.** The parser detects "x = 5" but "x=5" becomes
+   the command word "x=5" and fails with "No such command". Needs fixing in the variables step.
+4. **Runtime errors lose their type.** Run() wraps every error in StoredProgramException,
+   so the UI can't tell a CanvasException from a CommandException. Acceptable for now
+   because the message keeps the line number and the original text.
+5. **No infinite-loop protection.** Run() will loop forever on a bad while loop and
+   freeze the UI. Needs a limit or a cancel option when loops are added.
+6. **Singleton side effects.** Because CommandFactory is a Singleton, commands registered
+   in one unit test stay registered for the others. Tests must not depend on the
+   registry being empty.
+7. **`null!` hides a possible crash.** Command.Program is set to null! so the compiler
+   doesn't warn, but calling Execute() before Set() would throw NullReferenceException.
+
+**Agreed with the AI's notes on the interfaces:** the ICommand comments for Compile and
+Execute look swapped; the interfaces use concrete classes (StoredProgram, Command), which
+reduces how swappable they are; and a Singleton conflicts with the ICommandFactory comment
+about inheriting from the factory, so I used registration instead.
+
+**Assumption to check:** the AI made variable and command names case-insensitive. I need
+to check the BOOSE guide to confirm this is right.
+
 ### Commit
+- Add provided BOOSE interfaces with Command, Evaluation and StoredProgram skeleton classes (Entry 1)
+- Add CommandFactory as a Singleton with a command registry (Factory pattern)
+- Add Parser that compiles each line and collects syntax errors with line numbers
