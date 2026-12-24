@@ -348,3 +348,87 @@ compile-then-run behaviour I asked for.
 
 ### Commit
 - Build the BOOSE form: program box, canvas display, Run button and error messages
+
+---
+## Entry 4 – 24 Dec 2026 – feature1-basic-drawing (Claude Opus 5.5)
+### Prompt
+Implement the BOOSE commands moveto x,y and drawto x,y. Avoid repeating parameter-checking
+code: put the shared logic (checking the number of parameters at compile time and turning a
+parameter into an int) in an abstract base class that drawing commands extend. Register the
+standard commands so that anyone using CommandFactory.Instance gets them automatically.
+Then write MSTest unit tests (MSTest 4) in BOOSETests using a fake ICanvas: moveto sets the
+pen position, drawto draws a line and moves the pen, wrong parameter counts are syntax
+errors, and a multi-line program runs every line in order. XML comments everywhere.
+
+### Response
+#### Design
+```
+ Command (abstract)
+   |- CanvasCommand (abstract)   CheckParameters: right number of parameters?
+        |                        IntParameter(i): parameter i as an int
+        |- MoveTo    2 params -> Canvas.MoveTo(x, y)
+        |- DrawTo    2 params -> Canvas.DrawTo(x, y)
+
+ CommandFactory()  -> RegisterStandardCommands(): "moveto", "drawto"
+```
+- **Template Method pattern:** CanvasCommand does the common work (parameter count check,
+  number conversion); each command only says how many parameters it needs and what it does.
+- The parameter **count** is checked at compile time (syntax error with line number). The
+  **values** are converted at run time, so variables can be supported later.
+- The factory registers the standard commands in its private constructor, so the form and
+  the tests get them from CommandFactory.Instance with no extra setup.
+- **Tests** use a FakeCanvas that records the pen position and every line drawn, and a
+  TestRunner helper that parses and runs a BOOSE program on it.
+
+#### Code given
+| File | What it does | Commit |
+|---|---|---|
+| `BOOSE\Commands\CanvasCommand.cs` | Abstract base: parameter-count check (CommandException) and IntParameter() | (add hash) |
+| `BOOSE\Commands\MoveTo.cs` | moveto x,y – moves the pen without drawing | (add hash) |
+| `BOOSE\Commands\DrawTo.cs` | drawto x,y – draws a line from the pen to x,y | (add hash) |
+| `BOOSE\BOOSEarchitecture\CommandFactory.cs` | Registers moveto and drawto in the constructor | (add hash) |
+| `BOOSETests\FakeCanvas.cs`, `TestRunner.cs` | Test double for ICanvas and a helper to run BOOSE code | (add hash) |
+| `BOOSETests\MoveToTests.cs`, `DrawToTests.cs`, `ParserTests.cs` | Unit tests (Test1.cs removed) | (add hash) |
+
+#### Assumptions and odd points
+1. Parameters must be plain whole numbers for now; `moveto x,y` with variables comes later.
+2. A non-number such as `moveto abc,10` passes compile (the count is right) and fails at run time.
+3. Standard commands are registered inside the factory, so the factory class must change
+   when a new standard command is added (extra commands from others still use Register).
+
+### Critique
+**What worked:** All 13 unit tests pass (dotnet test: 13 succeeded, 0 failed). Moving the
+shared parameter logic into CanvasCommand meant MoveTo and DrawTo are only a few lines
+each, and new drawing commands (circle, rect, pen) can reuse it. The FakeCanvas let me
+test pen positions and lines without opening a window, as planned in Entry 2.
+
+**Problems and flaws I found:**
+1. **Bad values are only found at run time.** `moveto abc,10` has the right number of
+   parameters, so it passes compile and only fails when it runs. The compiler could
+   already reject text that is neither a number nor a valid variable name.
+2. **The runtime error hides the real exception.** My test for `moveto abc,10` has to
+   expect StoredProgramException, not CommandException, because Run() wraps every error
+   (the same flaw I noted in Entry 1, point 4).
+3. **Unhelpful message for a missing comma.** `moveto 100 150` gives "should have 2 but
+   has 1". That's correct, but it doesn't tell the user that BOOSE parameters must be
+   separated by commas.
+4. **Decimals are rejected.** `moveto 10.5,20` fails because IntParameter only accepts
+   whole numbers. That's fine for literals, but when real variables are added a real
+   value used as a coordinate must be rounded or reported clearly.
+5. **Negative coordinates are accepted.** `moveto -50,-50` runs without any error and
+   anything drawn there is invisible (links to Entry 2, point 2).
+6. **The factory has to change for every standard command.** Registering standard
+   commands in the CommandFactory constructor goes against the Open/Closed principle.
+   The AI pointed this out; I accept it because extra commands can still be added with
+   Register() without changing the factory.
+7. **Tests run in parallel with a Singleton.** MSTestSettings runs test methods in
+   parallel, and all tests share CommandFactory.Instance. This is safe now because no
+   test calls Register(), but a future test that registers a command could affect
+   others running at the same time.
+8. **FakeCanvas is incomplete.** It ignores Circle, Rect and WriteText, so it must be
+   extended before those commands can be tested.
+
+### Commit
+- Add CanvasCommand base class for parameter count checks and int parameters
+- Add moveto and drawto commands and register them as standard commands
+- Add unit tests for moveto, drawto and multi-line parsing with a fake canvas
