@@ -268,3 +268,83 @@ the new Canvas property.
 ### Commit
 - Add AppCanvas: WinForms ICanvas implementation drawing on a Bitmap
 - Give StoredProgram an ICanvas property so commands can draw without UI dependencies
+
+---
+## Entry 3 – 24 Dec 2026 – feature1-basic-drawing (Claude Opus 5.5)
+### Prompt
+Now build the WinForms front end in BOOSEApp (Form1). I want: a multi-line TextBox for the
+BOOSE program, a PictureBox that shows the AppCanvas bitmap, a Run button, and a read-only
+messages box for errors. When Run is clicked: clear and reset the canvas, parse the program
+(show syntax errors and do not run if there are any), otherwise run it and show any runtime
+error. Use CommandFactory.Instance, a StoredProgram with the AppCanvas, and the Parser.
+Dispose the canvas when the form closes. Give me the whole Form1.cs and Form1.Designer.cs,
+with XML comments.
+
+### Response
+#### How the form works
+
+```
+ +-----------------------+-------------------------------------+
+ | programTextBox        | outputPictureBox                    |
+ | (BOOSE program)       | (shows AppCanvas bitmap)            |
+ +-----------------------+                                     |
+ | [        Run        ] |                                     |
+ +-----------------------+-------------------------------------+
+ | messagesTextBox (syntax errors / runtime errors / success)  |
+ +-------------------------------------------------------------+
+
+ Run -> canvas.Reset + Clear -> parser.ParseProgram(text)
+        |- ParserException  -> "Syntax errors (program not run)"
+        |- ok -> program.Run()
+                 |- BOOSEException -> runtime error with line number
+                 |- ok -> "Program ran successfully."
+       finally -> show the bitmap in the PictureBox
+```
+
+- The form creates one AppCanvas, one StoredProgram that uses it, and one Parser with the
+  shared CommandFactory.Instance.
+- The catch blocks go from most specific to least specific: ParserException (syntax),
+  BOOSEException (runtime), then Exception as a safety net, so a bug in a command shows a
+  message instead of crashing the app.
+- The canvas size comes from the PictureBox's ClientSize (inside its border).
+- The 1restrictedDrawing example is pre-loaded. No commands are registered yet, so Run
+  should currently list "No such command" for each line.
+
+#### Code given
+
+| File | What it does | Commit |
+|---|---|---|
+| `BOOSEApp\Form1.Designer.cs` | Layout: program TextBox (Consolas, multi-line), 640x480 PictureBox, Run button, read-only messages TextBox; fixed-size window titled "BOOSE Interpreter" | (add hash) |
+| `BOOSEApp\Form1.cs` | Creates AppCanvas, StoredProgram and Parser; Run button parses then runs, showing syntax or runtime errors; shows the bitmap; disposes the canvas on close | (add hash) |
+
+#### Assumptions and odd points
+1. One canvas for the whole session, never re-sized, which avoids the disposed-bitmap crash
+   from Entry 2. The trade-off is a fixed window size.
+2. On a high-DPI screen the PictureBox may scale up while the bitmap keeps its size,
+   leaving a grey edge.
+3. catch (Exception) is a safety net only; commands should still throw BOOSEExceptions.
+4. The messages box only shows the last result, not a history.
+### Critique
+**What worked:** Tested by running the app with the 1restrictedDrawing example. The form
+opened, and pressing Run listed all six syntax errors at once with the correct line numbers
+(2–7). The comment on line 1 was skipped but still counted, so the numbers match the
+program. The program was not run because of the errors, which is the two-stage
+compile-then-run behaviour I asked for.
+
+**Problems and flaws I found:**
+1. **The error message is misleading for now.** "No such command 'moveto'" is correct
+   because nothing is registered yet, but the factory gives the same message for a typo
+   (e.g. "xmoveto") and for a real BOOSE command that hasn't been implemented. A user can't
+   tell the difference.
+2. **Long lines are hidden.** WordWrap is off, so the first comment line is cut off and
+   needs the horizontal scroll bar.
+3. **I can't see the canvas edge.** The canvas background and the PictureBox are both light
+   grey, so I can't tell whether the bitmap fills the PictureBox. I need to check this on a
+   high-DPI screen once shapes are drawn (the AI warned about this).
+4. **The sample program is hard-coded** in Form1.cs. A Load button for .boose files would
+   be better and would make running the example programs quicker.
+5. **No line numbers in the program box**, so finding "Line 5" in a long program means
+   counting lines by hand.
+
+### Commit
+- Build the BOOSE form: program box, canvas display, Run button and error messages
