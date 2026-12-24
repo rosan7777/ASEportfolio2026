@@ -1,3 +1,4 @@
+using BOOSE.Commands;
 using BOOSE.Exceptions;
 using BOOSE.Interfaces;
 
@@ -5,17 +6,19 @@ namespace BOOSE.BOOSEarchitecture
 {
     /// <summary>
     /// Creates BOOSE commands by name. Singleton: there is only ever one factory, reached through
-    /// <see cref="Instance"/>. New commands are added with <see cref="Register"/>, so the parser
-    /// and runtime never need to change.
+    /// <see cref="Instance"/>. The standard BOOSE commands are registered when the factory is
+    /// created; extra commands can be added with <see cref="Register"/>, so the parser and
+    /// runtime never need to change.
     /// </summary>
     public sealed class CommandFactory : ICommandFactory
     {
         private static readonly Lazy<CommandFactory> instance = new(() => new CommandFactory());
         private readonly Dictionary<string, Func<ICommand>> creators = new(StringComparer.OrdinalIgnoreCase);
 
-        /// <summary>Private so no other code can create a second factory.</summary>
+        /// <summary>Private so no other code can create a second factory. Registers the standard commands.</summary>
         private CommandFactory()
         {
+            RegisterStandardCommands();
         }
 
         /// <summary>The single shared factory.</summary>
@@ -49,6 +52,13 @@ namespace BOOSE.BOOSEarchitecture
             if (!IsRegistered(commandType))
                 throw new FactoryException($"No such command '{commandType}'.");
             return creators[commandType.Trim()]();
+        }
+
+        /// <summary>Registers the standard BOOSE commands that every program can use.</summary>
+        private void RegisterStandardCommands()
+        {
+            Register("moveto", () => new MoveTo());
+            Register("drawto", () => new DrawTo());
         }
     }
 }
