@@ -432,3 +432,74 @@ test pen positions and lines without opening a window, as planned in Entry 2.
 - Add CanvasCommand base class for parameter count checks and int parameters
 - Add moveto and drawto commands and register them as standard commands
 - Add unit tests for moveto, drawto and multi-line parsing with a fake canvas
+
+
+---
+## Entry 5 – 24 Dec 2026 – feature1-basic-drawing (Claude Opus 5.5)
+### Prompt
+Implement the BOOSE commands circle r (circle centred on the pen position) and rect w,h
+(rectangle with its top-left corner at the pen position), reusing CanvasCommand. Negative
+sizes should be a runtime error raised by the command itself, not only by the canvas, so it
+can be unit tested. Register both as standard commands. Extend FakeCanvas to record circles
+and rectangles, and write MSTest unit tests for both commands. XML comments everywhere.
+
+### Response
+#### Design
+```
+ CanvasCommand (abstract)
+   |- Circle   1 param  -> radius >= 0 ? Canvas.Circle(radius, false) : CommandException
+   |- Rect     2 params -> w,h >= 0    ? Canvas.Rect(w, h, false)     : CommandException
+```
+- Both reuse CanvasCommand, so the parameter count is checked at compile time and the
+  values are converted at run time.
+- The size check is in the command, so it works the same with any ICanvas (the real one
+  and the fake one in the tests). Neither command moves the pen.
+- FakeCanvas now records every circle (x, y, radius) and rectangle (x, y, width, height).
+
+#### Code given
+| File | What it does | Commit |
+|---|---|---|
+| `BOOSE\Commands\Circle.cs` | circle r – checks r is not negative, draws centred on the pen | (add hash) |
+| `BOOSE\Commands\Rect.cs` | rect w,h – checks sizes are not negative, draws from the pen as top-left | (add hash) |
+| `BOOSE\BOOSEarchitecture\CommandFactory.cs` | Registers circle and rect | (add hash) |
+| `BOOSETests\FakeCanvas.cs` | Records circles and rectangles | (add hash) |
+| `BOOSETests\CircleTests.cs`, `RectTests.cs` | Unit tests for both commands | (add hash) |
+
+#### Assumptions and odd points
+1. Shapes are always drawn as outlines (filled = false); BOOSE has no fill command.
+2. A radius or size of 0 is allowed (draws nothing visible) rather than being an error.
+3. The negative-size check is now in two places (command and AppCanvas); the canvas check
+   stays as a safety net for other callers.
+
+### Critique
+**What worked:** Tested in the app with moveto 100,100 / circle 50 / moveto 150,50 /
+rect 50,100: the circle was centred on (100,100) and the rectangle's top-left corner was at
+(150,50), exactly as the brief describes. All 22 unit tests pass. Reusing CanvasCommand
+meant each command was only a few lines.
+
+**Problems and flaws I found:**
+1. **My own mistake – empty test files committed.** In commit edfe6c2 the new
+   CircleTests.cs and RectTests.cs were empty because I hadn't saved them. I noticed the
+   test count hadn't gone up and fixed it in 2d40804. Lesson: run dotnet test and check
+   the count before every commit.
+2. **The fake canvas can't prove the real drawing is right.** The tests check that Circle
+   passes the pen position and radius to the canvas, but FakeCanvas doesn't draw, so they
+   can't catch a mistake in AppCanvas (e.g. drawing the circle from its top-left corner
+   instead of its centre). I checked that by eye in the app instead.
+3. **Size checks are duplicated.** Negative sizes are checked in both the commands and
+   AppCanvas. The AI kept the canvas check as a safety net, but if the rules change, both
+   places must be updated.
+4. **Huge values aren't handled.** `circle 2000000000` passes the checks, but AppCanvas
+   calculates radius * 2, which overflows an int and becomes negative. That would cause
+   a GDI error instead of a clear BOOSE message. Very large sizes should be rejected.
+5. **Zero sizes are silently allowed.** `circle 0` or `rect 0,0` draws nothing and gives
+   no message. Probably fine, but the user gets no feedback.
+6. **The filled flag is never used.** ICanvas supports filled shapes, but BOOSE has no
+   command to turn filling on, so circles and rectangles are always outlines. This could
+   become part of an additional feature.
+
+### Commit
+- Add circle and rect commands with negative size checks
+- Register circle and rect as standard commands
+- Record shapes in FakeCanvas and add unit tests for circle and rect (test files were empty – my mistake)
+- Add unit tests for circle and rect commands
