@@ -3,8 +3,9 @@ using BOOSE.Interfaces;
 namespace BOOSETests;
 
 /// <summary>
-/// Test double for ICanvas. Draws nothing; it just records the pen position, the colour
-/// and every line, so tests can check what a BOOSE program did without a window.
+/// Test double for ICanvas. Draws nothing; it records the pen position, the colour,
+/// and every line, circle and rectangle, so tests can check what a BOOSE program did
+/// without a window.
 /// </summary>
 public sealed class FakeCanvas : ICanvas
 {
@@ -16,6 +17,12 @@ public sealed class FakeCanvas : ICanvas
 
     /// <summary>Every line drawn, as (from X, from Y, to X, to Y).</summary>
     public List<(int FromX, int FromY, int ToX, int ToY)> Lines { get; } = new();
+
+    /// <summary>Every circle drawn, as (centre X, centre Y, radius).</summary>
+    public List<(int X, int Y, int Radius)> Circles { get; } = new();
+
+    /// <summary>Every rectangle drawn, as (left X, top Y, width, height).</summary>
+    public List<(int X, int Y, int Width, int Height)> Rects { get; } = new();
 
     /// <summary>The last colour set.</summary>
     public (int Red, int Green, int Blue) Colour { get; private set; }
@@ -51,11 +58,11 @@ public sealed class FakeCanvas : ICanvas
         Ypos = 0;
     }
 
-    /// <summary>Does nothing (not recorded yet).</summary>
-    public void Circle(int radius, bool filled) { }
+    /// <summary>Records a circle centred on the pen position.</summary>
+    public void Circle(int radius, bool filled) => Circles.Add((Xpos, Ypos, radius));
 
-    /// <summary>Does nothing (not recorded yet).</summary>
-    public void Rect(int width, int height, bool filled) { }
+    /// <summary>Records a rectangle with its top-left corner at the pen position.</summary>
+    public void Rect(int width, int height, bool filled) => Rects.Add((Xpos, Ypos, width, height));
 
     /// <summary>Does nothing.</summary>
     public void Tri(int width, int height) { }
