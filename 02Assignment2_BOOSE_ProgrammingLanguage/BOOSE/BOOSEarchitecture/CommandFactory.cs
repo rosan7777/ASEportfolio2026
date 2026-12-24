@@ -59,6 +59,8 @@ namespace BOOSE.BOOSEarchitecture
         {
             Register("moveto", () => new MoveTo());
             Register("drawto", () => new DrawTo());
+            Register("circle", () => new Circle());
+            Register("rect", () => new Rect());
         }
     }
 }
