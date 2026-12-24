@@ -4,32 +4,24 @@ AI used: Claude Opus 5.5
 ---
 ## Entry 0 – 20–22 Dec 2026 – Setup guidance (Claude Opus 5.5)
 ### Summary
-## Entry 0 – 20–22 Dec 2026 – Setup guidance (Claude Opus 5.5)
-### Summary
-
-### Full conversation
-[paste the share link to this chat here]
+Used Claude to guide me through setting up Component 2: reading the brief (V1.6),
+cloning the BOOSE-Docs repo for the interfaces, exceptions, cheat sheet and example
+programs, creating the setup-boose-solution branch, the BOOSEInterpreter solution
+(BOOSE library, BOOSEApp WinForms, BOOSETests MSTest, all .NET 10), the two log
+files, and adding the provided exception hierarchy. No BOOSE program code was
+generated during setup. From Entry 1 onwards, the code was generated in this same chat.
 ### Full conversation
 [paste the share link to this chat here]
 
 ---
-## Entry 1 – [date, time] – [branch]
+## Entry 1 – 23 Dec 2026 – setup-boose-solution (Claude Opus 5.5)
 ### Prompt
-Used Claude to guide me through setting up Component 2: reading the brief (V1.6),
-understanding what is required (this year BOOSE is written from scratch, not using
-BOOSE.dll), cloning the BOOSE-Docs repo for the interfaces, exceptions, cheat sheet
-and example programs, creating the setup-boose-solution branch, the BOOSEInterpreter
-solution (BOOSE library, BOOSEApp WinForms, BOOSETests MSTest, all .NET 10), the two
-log files, and adding the provided exception hierarchy. No BOOSE program code was
-generated in this session.
-### Response
 I'm writing a compiler and runtime for a small language called BOOSE, in C# (.NET 10),
-for my Advanced Software Engineering assignment. The language is described in the cheat
-sheet at C:\Users\WELCOME\Downloads\BOOSE-Docs\BOOSEcheatSheet.md. The interfaces in
-BOOSE\Interfaces and the exceptions in BOOSE\Exceptions are provided by my tutor and I
-MUST conform to them exactly – do not change those files.
+for my Advanced Software Engineering assignment. The attached cheat sheet describes the
+language. The attached interfaces and exceptions are provided by my tutor and I MUST
+conform to them exactly – I cannot change them.
 
-My solution (BOOSEInterpreter.slnx) has three projects:
+My solution has three projects:
 - BOOSE: a class library with no UI code (namespaces BOOSE.Interfaces, BOOSE.Exceptions,
   BOOSE.Commands, BOOSE.BOOSEarchitecture)
 - BOOSEApp: a WinForms front end (multi-line TextBox, PictureBox, Run button)
@@ -46,13 +38,96 @@ Requirements:
 For this FIRST step only, do NOT implement any commands yet. Please:
 1. Explain the architecture: how Parser, CommandFactory, StoredProgram, Command and
    Evaluation fit together and which interface each implements.
-2. Create the skeleton classes the interfaces depend on so the BOOSE library compiles:
+2. Give me the skeleton classes the interfaces depend on so the library compiles:
    BOOSE.BOOSEarchitecture.StoredProgram, BOOSE.Commands.Command (abstract),
    BOOSE.Commands.Evaluation (abstract), a CommandFactory and a Parser.
-   Use XML comments on every class and method. Then run dotnet build to check.
+   Use XML comments on every class and method.
 3. List any assumptions you made or anything in the interfaces that looks odd.
 
-### Critique
+(Attached: BOOSEcheatSheet.md, the 6 files in BOOSEInterfaces, and BOOSEException.cs,
+ParserException.cs, CommandException.cs, StoredProgramException.cs.)
+
+### Response
+#### 1. Architecture
+
+```
+ BOOSE program text
+        |
+        v
+ +--------------+  "circle"   +------------------------+
+ |   Parser     |------------>| CommandFactory         |  ICommandFactory
+ |   IParser    |<------------| (Singleton, registry)  |
+ +------+-------+  new Circle +------------------------+
+        |  for each line: MakeCommand -> Set -> Compile -> Add
+        v
+ +----------------------+   holds    +---------------------------+
+ | StoredProgram        |----------> | Command (abstract)        | ICommand
+ | IStoredProgram       |            |   - Evaluation (abstract) | IEvaluation
+ | commands, variables, |            |       (variables later)   |
+ | PC                   |            +---------------------------+
+ +------+---------------+
+        |  Run(): while Commandsleft -> commands[PC++].Execute()
+        v
+   drawing / output (through ICanvas, later)
+```
+
+- **Parser (IParser)** – ParseProgram splits the text into lines and skips blanks and `*`
+  comments. For each line it calls ParseCommand, which separates the command word from its
+  parameters, asks the factory for the command object, calls Set then Compile, and adds it
+  to the StoredProgram. Every syntax error is caught and collected with its line number; if
+  there were any, one ParserException listing them all is thrown, so the program never runs
+  with syntax errors.
+- **CommandFactory (ICommandFactory)** – a Singleton (private constructor, Instance
+  property). It holds a registry mapping command names to "how to create one" functions. A
+  new command is added with `CommandFactory.Instance.Register("circle", () => new Circle());`
+  so the parser and runtime never change – that is the extensibility requirement.
+- **StoredProgram (IStoredProgram)** – the runtime. It stores the compiled commands, the
+  variables and the program counter (PC). Run() resets the PC and executes commands until
+  none are left. The PC is incremented before each Execute(), so later if/while/method
+  commands can jump simply by setting PC. A runtime error is reported as a
+  StoredProgramException with the line number.
+- **Command (abstract, ICommand)** – base for every command. Set stores the program and the
+  raw parameter text; Compile splits the parameters on commas and calls CheckParameters.
+  Each real command overrides CheckParameters (syntax checks) and Execute (what it does).
+- **Evaluation (abstract, extends Command, IEvaluation)** – base for anything with a
+  variable name, value and expression (int, real, arrays, assignments). Filled in during
+  the variables step.
+
+#### 2. Skeleton classes
+
+The AI gave me five classes (full code not copied here; it is in the commits):
+
+| File | What it does | Commit |
+|---|---|---|
+| `BOOSE\Commands\Command.cs` | Abstract base for every command: stores the program, parameter text and line number; Compile() splits parameters on commas and calls CheckParameters() | `9e88ae0` |
+| `BOOSE\Commands\Evaluation.cs` | Abstract base for variables: VarName, Value, Expression (IEvaluation) | `9e88ae0` |
+| `BOOSE\BOOSEarchitecture\StoredProgram.cs` | Runtime: list of commands, variables, PC; Run() executes until no commands are left and reports runtime errors with line numbers | `9e88ae0` |
+| `BOOSE\BOOSEarchitecture\CommandFactory.cs` | Singleton factory with a registry: Register(name, creator), MakeCommand(name) throws FactoryException for unknown commands | `ac39c49` |
+| `BOOSE\BOOSEarchitecture\Parser.cs` | Splits the program into lines, skips blanks and comments, creates/sets/compiles each command, collects all syntax errors with line numbers into one ParserException | `4c3d39f` |
+
+#### 3. Assumptions and things in the interfaces that look odd
+
+1. **The ICommand comments for Compile and Execute look swapped.** The Compile comment says
+   the command should Add() itself to the program, while the Execute comment talks about
+   breaking up the parameter list. IParser says the parser adds each command. I followed
+   IParser: the parser adds, Compile checks parameters, Execute does the work.
+2. **The interfaces depend on concrete classes.** ICommand.Set takes a StoredProgram (not an
+   IStoredProgram) and IStoredProgram.Add takes a Command, while the factory returns an
+   ICommand. So the parser has to check (`is Command`) before storing a command, and a
+   different runtime class can't be swapped in.
+3. **Singleton vs. the ICommandFactory comment.** The comment suggests extending the factory
+   by inheriting and calling base.MakeCommand(). A Singleton with a private constructor
+   can't be inherited, so extension works through Register instead.
+4. **The IEvaluation comment says it is "not currently used"**, yet IStoredProgram.AddVariable
+   takes an Evaluation. I used Evaluation as the base for variables.
+5. **GetVarValue returns a string** while Value is an object, so values are converted to and
+   from strings. I used the invariant culture, so 3.5 never becomes 3,5.
+6. **RestrictionException** only applies to the tutor's library, so it isn't used.
+7. **Assumptions:** line numbers start at 1; command names are case-insensitive; parameters
+   are split on commas (commands like write will need to override Compile); the program
+   stops at the first runtime error; `x=5` with no spaces isn't handled yet;
+   EvaluateExpression throws NotImplementedException until the variables step.
+
 ### Critique
 **What worked:** The skeleton built first time (all 3 projects succeeded) and conforms
 to the provided interfaces without changing them. The architecture is clear: Parser ->
@@ -94,6 +169,7 @@ to check the BOOSE guide to confirm this is right.
 - Add CommandFactory as a Singleton with a command registry (Factory pattern)
 - Add Parser that compiles each line and collects syntax errors with line numbers
 
+---
 ## Entry 2 – 23 Dec 2026 – feature1-basic-drawing (Claude Opus 5.5)
 ### Prompt
 Next step: drawing. The BOOSE library must stay free of UI code, but commands need to draw.
@@ -106,8 +182,59 @@ Using the provided ICanvas interface:
 3. Explain how this keeps the library testable (I want to unit test moveto and drawto
    without a real window).
 Use XML comments on every class and method.
+
 ### Response
-### Critique
+#### How commands reach the canvas without the library knowing about WinForms
+
+```
+ BOOSE library (no UI)                          BOOSEApp (WinForms)
+ +---------------------------+                  +--------------------------+
+ | Command                   |                  | AppCanvas : ICanvas      |
+ |   Canvas --> Program.Canvas                  |   Bitmap + Graphics      |
+ | StoredProgram             |   ICanvas        |   Xpos, Ypos, colour     |
+ |   ICanvas? Canvas <-------+------------------+                          |
+ +---------------------------+                  +--------------------------+
+                 ^
+                 | ICanvas
+ BOOSETests      |
+ +---------------+-----------+
+ | FakeCanvas : ICanvas      |  <- just records Xpos/Ypos, no window or bitmap
+ +---------------------------+
+```
+
+- StoredProgram gets a **Canvas property of type ICanvas**. The library only knows the
+  interface, never Bitmap or Graphics.
+- Command gets a protected **Canvas** helper, so every drawing command can just write
+  `Canvas.MoveTo(x, y)`.
+- The **front end decides which canvas to use**: the WinForms app passes in an AppCanvas
+  that draws on a real Bitmap; a unit test passes in a fake canvas that only stores the pen
+  position. That's why moveto and drawto can be tested without a window – the test runs the
+  command, then checks fakeCanvas.Xpos and fakeCanvas.Ypos.
+
+#### Code given
+
+The AI gave me these changes (full code not copied here; it is in the commits):
+
+| File | What it does | Commit |
+|---|---|---|
+| `BOOSE\BOOSEarchitecture\StoredProgram.cs` | Added `ICanvas? Canvas` property and two constructors (with and without a canvas) | `db59e3d` |
+| `BOOSE\Commands\Command.cs` | Added a protected `Canvas` helper that throws CommandException if the program has no canvas | `db59e3d` |
+| `BOOSEApp\AppCanvas.cs` | New WinForms ICanvas implementation: draws on a Bitmap with System.Drawing, keeps Xpos/Ypos and pen colour, validates colours (0–255) and sizes with CanvasException, implements MoveTo, DrawTo, Circle, Rect, Tri, WriteText, Clear, Reset, getBitmap and Dispose | `7250bee` |
+
+#### Assumptions and odd points
+
+1. **ICanvas has Tri and a filled flag** that none of the basic BOOSE commands use. I
+   implemented them because the interface requires them; Tri's shape (apex at top centre)
+   is my own choice.
+2. **getBitmap() returns object**, keeping ICanvas free of System.Drawing – the form must
+   cast it to Bitmap.
+3. **Colour errors are runtime errors:** SetColour throws a CanvasException for values
+   outside 0–255. The pen command will still check it has 3 parameters at compile time.
+4. **No bounds checking:** drawing outside the canvas is silently clipped.
+5. **AppCanvas lives in BOOSEApp (Windows only)**, so the test project (plain net10.0) can't
+   test it directly; tests use a fake canvas instead.
+6. **AppCanvas holds GDI resources**, so the form must call Dispose() when it closes.
+
 ### Critique
 **What worked:** The design keeps the BOOSE library free of UI code: StoredProgram only
 knows the ICanvas interface, and the WinForms drawing is in AppCanvas in BOOSEApp. This
@@ -137,7 +264,6 @@ Both changes built first time.
 **My own note:** I committed AppCanvas before the StoredProgram/Command change, the
 opposite order to the AI's plan. It made no difference because AppCanvas doesn't use
 the new Canvas property.
-
 
 ### Commit
 - Add AppCanvas: WinForms ICanvas implementation drawing on a Bitmap
