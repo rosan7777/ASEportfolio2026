@@ -1,0 +1,25 @@
+* Descending Radius Colour Ramp
+int stepCount
+int red = 255
+int green = 0
+int blue = 50
+int x = 250
+int y = 250
+
+for stepCount = 180 to 20 step -20
+    pen red, green, blue
+    moveto x, y
+    circle stepCount
+    red = red - 25
+    green = green + 25
+    if red < 0
+        red = 0
+    end if
+    if green > 255
+        green = 255
+    end if
+end for
+
+pen 0, 0, 0
+moveto 20, 20
+write "Final Green Channel: " + green

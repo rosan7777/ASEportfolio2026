@@ -1,0 +1,32 @@
+* Concentric Bullseye Target
+int centerX = 250
+int centerY = 250
+int maxRadius = 160
+int stepSize = 20
+real pi = 3.14159
+real outerArea
+int ringIndex = 0
+int r
+
+outerArea = pi * maxRadius * maxRadius
+moveto centerX, centerY
+write "Outer Area: " + outerArea
+
+for r = maxRadius to 20 step -20
+    ringIndex = ringIndex + 1
+    if ringIndex = 1
+        pen 0, 0, 0
+    else
+        if ringIndex = 3
+            pen 255, 0, 0
+        else
+            pen 0, 128, 255
+        end if
+    end if
+    moveto centerX, centerY
+    circle r
+end for
+
+moveto 20, 20
+pen 0, 0, 0
+write "Rings drawn: " + ringIndex
