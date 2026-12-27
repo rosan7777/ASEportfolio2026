@@ -314,8 +314,8 @@ with XML comments.
 
 | File | What it does | Commit |
 |---|---|---|
-| `BOOSEApp\Form1.Designer.cs` | Layout: program TextBox (Consolas, multi-line), 640x480 PictureBox, Run button, read-only messages TextBox; fixed-size window titled "BOOSE Interpreter" | (add hash) |
-| `BOOSEApp\Form1.cs` | Creates AppCanvas, StoredProgram and Parser; Run button parses then runs, showing syntax or runtime errors; shows the bitmap; disposes the canvas on close | (add hash) |
+| `BOOSEApp\Form1.Designer.cs` | Layout: program TextBox (Consolas, multi-line), 640x480 PictureBox, Run button, read-only messages TextBox; fixed-size window titled "BOOSE Interpreter" | ae6516d |
+| `BOOSEApp\Form1.cs` | Creates AppCanvas, StoredProgram and Parser; Run button parses then runs, showing syntax or runtime errors; shows the bitmap; disposes the canvas on close | ae6516d |
 
 #### Assumptions and odd points
 1. One canvas for the whole session, never re-sized, which avoids the disposed-bitmap crash
@@ -383,12 +383,12 @@ errors, and a multi-line program runs every line in order. XML comments everywhe
 #### Code given
 | File | What it does | Commit |
 |---|---|---|
-| `BOOSE\Commands\CanvasCommand.cs` | Abstract base: parameter-count check (CommandException) and IntParameter() | (add hash) |
-| `BOOSE\Commands\MoveTo.cs` | moveto x,y – moves the pen without drawing | (add hash) |
-| `BOOSE\Commands\DrawTo.cs` | drawto x,y – draws a line from the pen to x,y | (add hash) |
-| `BOOSE\BOOSEarchitecture\CommandFactory.cs` | Registers moveto and drawto in the constructor | (add hash) |
-| `BOOSETests\FakeCanvas.cs`, `TestRunner.cs` | Test double for ICanvas and a helper to run BOOSE code | (add hash) |
-| `BOOSETests\MoveToTests.cs`, `DrawToTests.cs`, `ParserTests.cs` | Unit tests (Test1.cs removed) | (add hash) |
+| `BOOSE\Commands\CanvasCommand.cs` | Abstract base: parameter-count check (CommandException) and IntParameter() | 128c73a |
+| `BOOSE\Commands\MoveTo.cs` | moveto x,y – moves the pen without drawing | 299c3e7 |
+| `BOOSE\Commands\DrawTo.cs` | drawto x,y – draws a line from the pen to x,y | 299c3e7 |
+| `BOOSE\BOOSEarchitecture\CommandFactory.cs` | Registers moveto and drawto in the constructor | 299c3e7 |
+| `BOOSETests\FakeCanvas.cs`, `TestRunner.cs` | Test double for ICanvas and a helper to run BOOSE code | 1adffb6 |
+| `BOOSETests\MoveToTests.cs`, `DrawToTests.cs`, `ParserTests.cs` | Unit tests (Test1.cs removed) | 1adffb6 |
 
 #### Assumptions and odd points
 1. Parameters must be plain whole numbers for now; `moveto x,y` with variables comes later.
@@ -459,11 +459,11 @@ and rectangles, and write MSTest unit tests for both commands. XML comments ever
 #### Code given
 | File | What it does | Commit |
 |---|---|---|
-| `BOOSE\Commands\Circle.cs` | circle r – checks r is not negative, draws centred on the pen | (add hash) |
-| `BOOSE\Commands\Rect.cs` | rect w,h – checks sizes are not negative, draws from the pen as top-left | (add hash) |
-| `BOOSE\BOOSEarchitecture\CommandFactory.cs` | Registers circle and rect | (add hash) |
-| `BOOSETests\FakeCanvas.cs` | Records circles and rectangles | (add hash) |
-| `BOOSETests\CircleTests.cs`, `RectTests.cs` | Unit tests for both commands | (add hash) |
+| `BOOSE\Commands\Circle.cs` | circle r – checks r is not negative, draws centred on the pen | c38e2f3 |
+| `BOOSE\Commands\Rect.cs` | rect w,h – checks sizes are not negative, draws from the pen as top-left | c38e2f3 |
+| `BOOSE\BOOSEarchitecture\CommandFactory.cs` | Registers circle and rect | 256b013 |
+| `BOOSETests\FakeCanvas.cs` | Records circles and rectangles | edfe6c2 |
+| `BOOSETests\CircleTests.cs`, `RectTests.cs` | Unit tests for both commands | 2d40804 |
 
 #### Assumptions and odd points
 1. Shapes are always drawn as outlines (filled = false); BOOSE has no fill command.
