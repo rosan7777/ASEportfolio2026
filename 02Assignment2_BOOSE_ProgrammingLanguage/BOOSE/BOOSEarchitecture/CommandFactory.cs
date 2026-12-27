@@ -61,6 +61,9 @@ namespace BOOSE.BOOSEarchitecture
             Register("drawto", () => new DrawTo());
             Register("circle", () => new Circle());
             Register("rect", () => new Rect());
+            Register("pen", () => new Pen());
+            Register("pencolour", () => new Pen());
+            Register("write", () => new Write());
         }
     }
 }
