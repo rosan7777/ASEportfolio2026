@@ -1,21 +1,25 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
-  <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
-  </PropertyGroup>
+	<PropertyGroup>
+		<TargetFramework>net10.0</TargetFramework>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+	</PropertyGroup>
 
-  <ItemGroup>
-    <PackageReference Include="MSTest" Version="4.5.2" />
-  </ItemGroup>
+	<ItemGroup>
+		<PackageReference Include="MSTest" Version="4.5.2" />
+	</ItemGroup>
 
-  <ItemGroup>
-    <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />
-  </ItemGroup>
+	<ItemGroup>
+		<Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />
+	</ItemGroup>
 
-  <ItemGroup>
-    <ProjectReference Include="..\BOOSE\BOOSE.csproj" />
-  </ItemGroup>
+	<ItemGroup>
+		<ProjectReference Include="..\BOOSE\BOOSE.csproj" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<None Include="..\BOOSEexamplePrograms\**\*.boose" LinkBase="BOOSEexamplePrograms" CopyToOutputDirectory="PreserveNewest" />
+	</ItemGroup>
 
 </Project>

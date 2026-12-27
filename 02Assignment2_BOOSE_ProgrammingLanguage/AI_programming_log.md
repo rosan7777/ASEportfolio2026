@@ -4,32 +4,24 @@ AI used: Claude Opus 5.5
 ---
 ## Entry 0 – 20–22 Dec 2026 – Setup guidance (Claude Opus 5.5)
 ### Summary
-## Entry 0 – 20–22 Dec 2026 – Setup guidance (Claude Opus 5.5)
-### Summary
-
-### Full conversation
-[paste the share link to this chat here]
+Used Claude to guide me through setting up Component 2: reading the brief (V1.6),
+cloning the BOOSE-Docs repo for the interfaces, exceptions, cheat sheet and example
+programs, creating the setup-boose-solution branch, the BOOSEInterpreter solution
+(BOOSE library, BOOSEApp WinForms, BOOSETests MSTest, all .NET 10), the two log
+files, and adding the provided exception hierarchy. No BOOSE program code was
+generated during setup. From Entry 1 onwards, the code was generated in this same chat.
 ### Full conversation
 [paste the share link to this chat here]
 
 ---
-## Entry 1 – [date, time] – [branch]
+## Entry 1 – 23 Dec 2026 – setup-boose-solution (Claude Opus 5.5)
 ### Prompt
-Used Claude to guide me through setting up Component 2: reading the brief (V1.6),
-understanding what is required (this year BOOSE is written from scratch, not using
-BOOSE.dll), cloning the BOOSE-Docs repo for the interfaces, exceptions, cheat sheet
-and example programs, creating the setup-boose-solution branch, the BOOSEInterpreter
-solution (BOOSE library, BOOSEApp WinForms, BOOSETests MSTest, all .NET 10), the two
-log files, and adding the provided exception hierarchy. No BOOSE program code was
-generated in this session.
-### Response
 I'm writing a compiler and runtime for a small language called BOOSE, in C# (.NET 10),
-for my Advanced Software Engineering assignment. The language is described in the cheat
-sheet at C:\Users\WELCOME\Downloads\BOOSE-Docs\BOOSEcheatSheet.md. The interfaces in
-BOOSE\Interfaces and the exceptions in BOOSE\Exceptions are provided by my tutor and I
-MUST conform to them exactly – do not change those files.
+for my Advanced Software Engineering assignment. The attached cheat sheet describes the
+language. The attached interfaces and exceptions are provided by my tutor and I MUST
+conform to them exactly – I cannot change them.
 
-My solution (BOOSEInterpreter.slnx) has three projects:
+My solution has three projects:
 - BOOSE: a class library with no UI code (namespaces BOOSE.Interfaces, BOOSE.Exceptions,
   BOOSE.Commands, BOOSE.BOOSEarchitecture)
 - BOOSEApp: a WinForms front end (multi-line TextBox, PictureBox, Run button)
@@ -46,13 +38,96 @@ Requirements:
 For this FIRST step only, do NOT implement any commands yet. Please:
 1. Explain the architecture: how Parser, CommandFactory, StoredProgram, Command and
    Evaluation fit together and which interface each implements.
-2. Create the skeleton classes the interfaces depend on so the BOOSE library compiles:
+2. Give me the skeleton classes the interfaces depend on so the library compiles:
    BOOSE.BOOSEarchitecture.StoredProgram, BOOSE.Commands.Command (abstract),
    BOOSE.Commands.Evaluation (abstract), a CommandFactory and a Parser.
-   Use XML comments on every class and method. Then run dotnet build to check.
+   Use XML comments on every class and method.
 3. List any assumptions you made or anything in the interfaces that looks odd.
 
-### Critique
+(Attached: BOOSEcheatSheet.md, the 6 files in BOOSEInterfaces, and BOOSEException.cs,
+ParserException.cs, CommandException.cs, StoredProgramException.cs.)
+
+### Response
+#### 1. Architecture
+
+```
+ BOOSE program text
+        |
+        v
+ +--------------+  "circle"   +------------------------+
+ |   Parser     |------------>| CommandFactory         |  ICommandFactory
+ |   IParser    |<------------| (Singleton, registry)  |
+ +------+-------+  new Circle +------------------------+
+        |  for each line: MakeCommand -> Set -> Compile -> Add
+        v
+ +----------------------+   holds    +---------------------------+
+ | StoredProgram        |----------> | Command (abstract)        | ICommand
+ | IStoredProgram       |            |   - Evaluation (abstract) | IEvaluation
+ | commands, variables, |            |       (variables later)   |
+ | PC                   |            +---------------------------+
+ +------+---------------+
+        |  Run(): while Commandsleft -> commands[PC++].Execute()
+        v
+   drawing / output (through ICanvas, later)
+```
+
+- **Parser (IParser)** – ParseProgram splits the text into lines and skips blanks and `*`
+  comments. For each line it calls ParseCommand, which separates the command word from its
+  parameters, asks the factory for the command object, calls Set then Compile, and adds it
+  to the StoredProgram. Every syntax error is caught and collected with its line number; if
+  there were any, one ParserException listing them all is thrown, so the program never runs
+  with syntax errors.
+- **CommandFactory (ICommandFactory)** – a Singleton (private constructor, Instance
+  property). It holds a registry mapping command names to "how to create one" functions. A
+  new command is added with `CommandFactory.Instance.Register("circle", () => new Circle());`
+  so the parser and runtime never change – that is the extensibility requirement.
+- **StoredProgram (IStoredProgram)** – the runtime. It stores the compiled commands, the
+  variables and the program counter (PC). Run() resets the PC and executes commands until
+  none are left. The PC is incremented before each Execute(), so later if/while/method
+  commands can jump simply by setting PC. A runtime error is reported as a
+  StoredProgramException with the line number.
+- **Command (abstract, ICommand)** – base for every command. Set stores the program and the
+  raw parameter text; Compile splits the parameters on commas and calls CheckParameters.
+  Each real command overrides CheckParameters (syntax checks) and Execute (what it does).
+- **Evaluation (abstract, extends Command, IEvaluation)** – base for anything with a
+  variable name, value and expression (int, real, arrays, assignments). Filled in during
+  the variables step.
+
+#### 2. Skeleton classes
+
+The AI gave me five classes (full code not copied here; it is in the commits):
+
+| File | What it does | Commit |
+|---|---|---|
+| `BOOSE\Commands\Command.cs` | Abstract base for every command: stores the program, parameter text and line number; Compile() splits parameters on commas and calls CheckParameters() | `9e88ae0` |
+| `BOOSE\Commands\Evaluation.cs` | Abstract base for variables: VarName, Value, Expression (IEvaluation) | `9e88ae0` |
+| `BOOSE\BOOSEarchitecture\StoredProgram.cs` | Runtime: list of commands, variables, PC; Run() executes until no commands are left and reports runtime errors with line numbers | `9e88ae0` |
+| `BOOSE\BOOSEarchitecture\CommandFactory.cs` | Singleton factory with a registry: Register(name, creator), MakeCommand(name) throws FactoryException for unknown commands | `ac39c49` |
+| `BOOSE\BOOSEarchitecture\Parser.cs` | Splits the program into lines, skips blanks and comments, creates/sets/compiles each command, collects all syntax errors with line numbers into one ParserException | `4c3d39f` |
+
+#### 3. Assumptions and things in the interfaces that look odd
+
+1. **The ICommand comments for Compile and Execute look swapped.** The Compile comment says
+   the command should Add() itself to the program, while the Execute comment talks about
+   breaking up the parameter list. IParser says the parser adds each command. I followed
+   IParser: the parser adds, Compile checks parameters, Execute does the work.
+2. **The interfaces depend on concrete classes.** ICommand.Set takes a StoredProgram (not an
+   IStoredProgram) and IStoredProgram.Add takes a Command, while the factory returns an
+   ICommand. So the parser has to check (`is Command`) before storing a command, and a
+   different runtime class can't be swapped in.
+3. **Singleton vs. the ICommandFactory comment.** The comment suggests extending the factory
+   by inheriting and calling base.MakeCommand(). A Singleton with a private constructor
+   can't be inherited, so extension works through Register instead.
+4. **The IEvaluation comment says it is "not currently used"**, yet IStoredProgram.AddVariable
+   takes an Evaluation. I used Evaluation as the base for variables.
+5. **GetVarValue returns a string** while Value is an object, so values are converted to and
+   from strings. I used the invariant culture, so 3.5 never becomes 3,5.
+6. **RestrictionException** only applies to the tutor's library, so it isn't used.
+7. **Assumptions:** line numbers start at 1; command names are case-insensitive; parameters
+   are split on commas (commands like write will need to override Compile); the program
+   stops at the first runtime error; `x=5` with no spaces isn't handled yet;
+   EvaluateExpression throws NotImplementedException until the variables step.
+
 ### Critique
 **What worked:** The skeleton built first time (all 3 projects succeeded) and conforms
 to the provided interfaces without changing them. The architecture is clear: Parser ->
@@ -93,3 +168,484 @@ to check the BOOSE guide to confirm this is right.
 - Add provided BOOSE interfaces with Command, Evaluation and StoredProgram skeleton classes (Entry 1)
 - Add CommandFactory as a Singleton with a command registry (Factory pattern)
 - Add Parser that compiles each line and collects syntax errors with line numbers
+
+---
+## Entry 2 – 23 Dec 2026 – feature1-basic-drawing (Claude Opus 5.5)
+### Prompt
+Next step: drawing. The BOOSE library must stay free of UI code, but commands need to draw.
+Using the provided ICanvas interface:
+1. Add a way for commands to reach the canvas through their StoredProgram (e.g. a Canvas
+   property), without the library depending on WinForms.
+2. Write AppCanvas in the BOOSEApp project: an ICanvas implementation that draws on a
+   Bitmap with System.Drawing, keeps the pen position (Xpos, Ypos) and colour, and returns
+   the Bitmap from getBitmap().
+3. Explain how this keeps the library testable (I want to unit test moveto and drawto
+   without a real window).
+Use XML comments on every class and method.
+
+### Response
+#### How commands reach the canvas without the library knowing about WinForms
+
+```
+ BOOSE library (no UI)                          BOOSEApp (WinForms)
+ +---------------------------+                  +--------------------------+
+ | Command                   |                  | AppCanvas : ICanvas      |
+ |   Canvas --> Program.Canvas                  |   Bitmap + Graphics      |
+ | StoredProgram             |   ICanvas        |   Xpos, Ypos, colour     |
+ |   ICanvas? Canvas <-------+------------------+                          |
+ +---------------------------+                  +--------------------------+
+                 ^
+                 | ICanvas
+ BOOSETests      |
+ +---------------+-----------+
+ | FakeCanvas : ICanvas      |  <- just records Xpos/Ypos, no window or bitmap
+ +---------------------------+
+```
+
+- StoredProgram gets a **Canvas property of type ICanvas**. The library only knows the
+  interface, never Bitmap or Graphics.
+- Command gets a protected **Canvas** helper, so every drawing command can just write
+  `Canvas.MoveTo(x, y)`.
+- The **front end decides which canvas to use**: the WinForms app passes in an AppCanvas
+  that draws on a real Bitmap; a unit test passes in a fake canvas that only stores the pen
+  position. That's why moveto and drawto can be tested without a window – the test runs the
+  command, then checks fakeCanvas.Xpos and fakeCanvas.Ypos.
+
+#### Code given
+
+The AI gave me these changes (full code not copied here; it is in the commits):
+
+| File | What it does | Commit |
+|---|---|---|
+| `BOOSE\BOOSEarchitecture\StoredProgram.cs` | Added `ICanvas? Canvas` property and two constructors (with and without a canvas) | `db59e3d` |
+| `BOOSE\Commands\Command.cs` | Added a protected `Canvas` helper that throws CommandException if the program has no canvas | `db59e3d` |
+| `BOOSEApp\AppCanvas.cs` | New WinForms ICanvas implementation: draws on a Bitmap with System.Drawing, keeps Xpos/Ypos and pen colour, validates colours (0–255) and sizes with CanvasException, implements MoveTo, DrawTo, Circle, Rect, Tri, WriteText, Clear, Reset, getBitmap and Dispose | `7250bee` |
+
+#### Assumptions and odd points
+
+1. **ICanvas has Tri and a filled flag** that none of the basic BOOSE commands use. I
+   implemented them because the interface requires them; Tri's shape (apex at top centre)
+   is my own choice.
+2. **getBitmap() returns object**, keeping ICanvas free of System.Drawing – the form must
+   cast it to Bitmap.
+3. **Colour errors are runtime errors:** SetColour throws a CanvasException for values
+   outside 0–255. The pen command will still check it has 3 parameters at compile time.
+4. **No bounds checking:** drawing outside the canvas is silently clipped.
+5. **AppCanvas lives in BOOSEApp (Windows only)**, so the test project (plain net10.0) can't
+   test it directly; tests use a fake canvas instead.
+6. **AppCanvas holds GDI resources**, so the form must call Dispose() when it closes.
+
+### Critique
+**What worked:** The design keeps the BOOSE library free of UI code: StoredProgram only
+knows the ICanvas interface, and the WinForms drawing is in AppCanvas in BOOSEApp. This
+means I can unit test drawing commands with a fake canvas instead of a real window.
+Both changes built first time.
+
+**Problems and flaws I found:**
+1. **Possible crash when the canvas is re-created.** AppCanvas.Set() disposes the old
+   Bitmap. If the form is still showing that Bitmap in the PictureBox, WinForms will try
+   to paint a disposed image and crash ("Parameter is not valid"). The form must give the
+   PictureBox the new Bitmap every time Set() is called.
+2. **No error for drawing off the canvas.** SetColour() checks its values, but MoveTo(),
+   DrawTo() and the shapes accept any coordinates, including negative ones. Anything
+   outside the canvas is silently cut off, so the user gets no message.
+3. **Tri() shape is invented.** ICanvas requires Tri(), but BOOSE has no triangle command,
+   so the AI chose its own shape (apex at top centre). It's unused for now.
+4. **getBitmap() returns object**, so the form must cast it to Bitmap. This keeps the
+   interface UI-independent, but a wrong cast would only fail at run time.
+5. **Hard-coded values:** the font (Segoe UI, 10) and pen width (1 pixel) are fixed.
+6. **A missing canvas is only found at run time.** StoredProgram.Canvas can be null; if
+   the front end forgets to set it, the first drawing command fails with "No canvas has
+   been set" instead of being caught earlier.
+7. **AppCanvas can't be tested by BOOSETests**, because BOOSEApp is Windows-only
+   (net10.0-windows) and the test project is net10.0. The AI pointed this out; I'll test
+   commands with a fake canvas instead.
+
+**My own note:** I committed AppCanvas before the StoredProgram/Command change, the
+opposite order to the AI's plan. It made no difference because AppCanvas doesn't use
+the new Canvas property.
+
+### Commit
+- Add AppCanvas: WinForms ICanvas implementation drawing on a Bitmap
+- Give StoredProgram an ICanvas property so commands can draw without UI dependencies
+
+---
+## Entry 3 – 24 Dec 2026 – feature1-basic-drawing (Claude Opus 5.5)
+### Prompt
+Now build the WinForms front end in BOOSEApp (Form1). I want: a multi-line TextBox for the
+BOOSE program, a PictureBox that shows the AppCanvas bitmap, a Run button, and a read-only
+messages box for errors. When Run is clicked: clear and reset the canvas, parse the program
+(show syntax errors and do not run if there are any), otherwise run it and show any runtime
+error. Use CommandFactory.Instance, a StoredProgram with the AppCanvas, and the Parser.
+Dispose the canvas when the form closes. Give me the whole Form1.cs and Form1.Designer.cs,
+with XML comments.
+
+### Response
+#### How the form works
+
+```
+ +-----------------------+-------------------------------------+
+ | programTextBox        | outputPictureBox                    |
+ | (BOOSE program)       | (shows AppCanvas bitmap)            |
+ +-----------------------+                                     |
+ | [        Run        ] |                                     |
+ +-----------------------+-------------------------------------+
+ | messagesTextBox (syntax errors / runtime errors / success)  |
+ +-------------------------------------------------------------+
+
+ Run -> canvas.Reset + Clear -> parser.ParseProgram(text)
+        |- ParserException  -> "Syntax errors (program not run)"
+        |- ok -> program.Run()
+                 |- BOOSEException -> runtime error with line number
+                 |- ok -> "Program ran successfully."
+       finally -> show the bitmap in the PictureBox
+```
+
+- The form creates one AppCanvas, one StoredProgram that uses it, and one Parser with the
+  shared CommandFactory.Instance.
+- The catch blocks go from most specific to least specific: ParserException (syntax),
+  BOOSEException (runtime), then Exception as a safety net, so a bug in a command shows a
+  message instead of crashing the app.
+- The canvas size comes from the PictureBox's ClientSize (inside its border).
+- The 1restrictedDrawing example is pre-loaded. No commands are registered yet, so Run
+  should currently list "No such command" for each line.
+
+#### Code given
+
+| File | What it does | Commit |
+|---|---|---|
+| `BOOSEApp\Form1.Designer.cs` | Layout: program TextBox (Consolas, multi-line), 640x480 PictureBox, Run button, read-only messages TextBox; fixed-size window titled "BOOSE Interpreter" | ae6516d |
+| `BOOSEApp\Form1.cs` | Creates AppCanvas, StoredProgram and Parser; Run button parses then runs, showing syntax or runtime errors; shows the bitmap; disposes the canvas on close | ae6516d |
+
+#### Assumptions and odd points
+1. One canvas for the whole session, never re-sized, which avoids the disposed-bitmap crash
+   from Entry 2. The trade-off is a fixed window size.
+2. On a high-DPI screen the PictureBox may scale up while the bitmap keeps its size,
+   leaving a grey edge.
+3. catch (Exception) is a safety net only; commands should still throw BOOSEExceptions.
+4. The messages box only shows the last result, not a history.
+### Critique
+**What worked:** Tested by running the app with the 1restrictedDrawing example. The form
+opened, and pressing Run listed all six syntax errors at once with the correct line numbers
+(2–7). The comment on line 1 was skipped but still counted, so the numbers match the
+program. The program was not run because of the errors, which is the two-stage
+compile-then-run behaviour I asked for.
+
+**Problems and flaws I found:**
+1. **The error message is misleading for now.** "No such command 'moveto'" is correct
+   because nothing is registered yet, but the factory gives the same message for a typo
+   (e.g. "xmoveto") and for a real BOOSE command that hasn't been implemented. A user can't
+   tell the difference.
+2. **Long lines are hidden.** WordWrap is off, so the first comment line is cut off and
+   needs the horizontal scroll bar.
+3. **I can't see the canvas edge.** The canvas background and the PictureBox are both light
+   grey, so I can't tell whether the bitmap fills the PictureBox. I need to check this on a
+   high-DPI screen once shapes are drawn (the AI warned about this).
+4. **The sample program is hard-coded** in Form1.cs. A Load button for .boose files would
+   be better and would make running the example programs quicker.
+5. **No line numbers in the program box**, so finding "Line 5" in a long program means
+   counting lines by hand.
+
+### Commit
+- Build the BOOSE form: program box, canvas display, Run button and error messages
+
+---
+## Entry 4 – 24 Dec 2026 – feature1-basic-drawing (Claude Opus 5.5)
+### Prompt
+Implement the BOOSE commands moveto x,y and drawto x,y. Avoid repeating parameter-checking
+code: put the shared logic (checking the number of parameters at compile time and turning a
+parameter into an int) in an abstract base class that drawing commands extend. Register the
+standard commands so that anyone using CommandFactory.Instance gets them automatically.
+Then write MSTest unit tests (MSTest 4) in BOOSETests using a fake ICanvas: moveto sets the
+pen position, drawto draws a line and moves the pen, wrong parameter counts are syntax
+errors, and a multi-line program runs every line in order. XML comments everywhere.
+
+### Response
+#### Design
+```
+ Command (abstract)
+   |- CanvasCommand (abstract)   CheckParameters: right number of parameters?
+        |                        IntParameter(i): parameter i as an int
+        |- MoveTo    2 params -> Canvas.MoveTo(x, y)
+        |- DrawTo    2 params -> Canvas.DrawTo(x, y)
+
+ CommandFactory()  -> RegisterStandardCommands(): "moveto", "drawto"
+```
+- **Template Method pattern:** CanvasCommand does the common work (parameter count check,
+  number conversion); each command only says how many parameters it needs and what it does.
+- The parameter **count** is checked at compile time (syntax error with line number). The
+  **values** are converted at run time, so variables can be supported later.
+- The factory registers the standard commands in its private constructor, so the form and
+  the tests get them from CommandFactory.Instance with no extra setup.
+- **Tests** use a FakeCanvas that records the pen position and every line drawn, and a
+  TestRunner helper that parses and runs a BOOSE program on it.
+
+#### Code given
+| File | What it does | Commit |
+|---|---|---|
+| `BOOSE\Commands\CanvasCommand.cs` | Abstract base: parameter-count check (CommandException) and IntParameter() | 128c73a |
+| `BOOSE\Commands\MoveTo.cs` | moveto x,y – moves the pen without drawing | 299c3e7 |
+| `BOOSE\Commands\DrawTo.cs` | drawto x,y – draws a line from the pen to x,y | 299c3e7 |
+| `BOOSE\BOOSEarchitecture\CommandFactory.cs` | Registers moveto and drawto in the constructor | 299c3e7 |
+| `BOOSETests\FakeCanvas.cs`, `TestRunner.cs` | Test double for ICanvas and a helper to run BOOSE code | 1adffb6 |
+| `BOOSETests\MoveToTests.cs`, `DrawToTests.cs`, `ParserTests.cs` | Unit tests (Test1.cs removed) | 1adffb6 |
+
+#### Assumptions and odd points
+1. Parameters must be plain whole numbers for now; `moveto x,y` with variables comes later.
+2. A non-number such as `moveto abc,10` passes compile (the count is right) and fails at run time.
+3. Standard commands are registered inside the factory, so the factory class must change
+   when a new standard command is added (extra commands from others still use Register).
+
+### Critique
+**What worked:** All 13 unit tests pass (dotnet test: 13 succeeded, 0 failed). Moving the
+shared parameter logic into CanvasCommand meant MoveTo and DrawTo are only a few lines
+each, and new drawing commands (circle, rect, pen) can reuse it. The FakeCanvas let me
+test pen positions and lines without opening a window, as planned in Entry 2.
+
+**Problems and flaws I found:**
+1. **Bad values are only found at run time.** `moveto abc,10` has the right number of
+   parameters, so it passes compile and only fails when it runs. The compiler could
+   already reject text that is neither a number nor a valid variable name.
+2. **The runtime error hides the real exception.** My test for `moveto abc,10` has to
+   expect StoredProgramException, not CommandException, because Run() wraps every error
+   (the same flaw I noted in Entry 1, point 4).
+3. **Unhelpful message for a missing comma.** `moveto 100 150` gives "should have 2 but
+   has 1". That's correct, but it doesn't tell the user that BOOSE parameters must be
+   separated by commas.
+4. **Decimals are rejected.** `moveto 10.5,20` fails because IntParameter only accepts
+   whole numbers. That's fine for literals, but when real variables are added a real
+   value used as a coordinate must be rounded or reported clearly.
+5. **Negative coordinates are accepted.** `moveto -50,-50` runs without any error and
+   anything drawn there is invisible (links to Entry 2, point 2).
+6. **The factory has to change for every standard command.** Registering standard
+   commands in the CommandFactory constructor goes against the Open/Closed principle.
+   The AI pointed this out; I accept it because extra commands can still be added with
+   Register() without changing the factory.
+7. **Tests run in parallel with a Singleton.** MSTestSettings runs test methods in
+   parallel, and all tests share CommandFactory.Instance. This is safe now because no
+   test calls Register(), but a future test that registers a command could affect
+   others running at the same time.
+8. **FakeCanvas is incomplete.** It ignores Circle, Rect and WriteText, so it must be
+   extended before those commands can be tested.
+
+### Commit
+- Add CanvasCommand base class for parameter count checks and int parameters
+- Add moveto and drawto commands and register them as standard commands
+- Add unit tests for moveto, drawto and multi-line parsing with a fake canvas
+
+
+---
+## Entry 5 – 24 Dec 2026 – feature1-basic-drawing (Claude Opus 5.5)
+### Prompt
+Implement the BOOSE commands circle r (circle centred on the pen position) and rect w,h
+(rectangle with its top-left corner at the pen position), reusing CanvasCommand. Negative
+sizes should be a runtime error raised by the command itself, not only by the canvas, so it
+can be unit tested. Register both as standard commands. Extend FakeCanvas to record circles
+and rectangles, and write MSTest unit tests for both commands. XML comments everywhere.
+
+### Response
+#### Design
+```
+ CanvasCommand (abstract)
+   |- Circle   1 param  -> radius >= 0 ? Canvas.Circle(radius, false) : CommandException
+   |- Rect     2 params -> w,h >= 0    ? Canvas.Rect(w, h, false)     : CommandException
+```
+- Both reuse CanvasCommand, so the parameter count is checked at compile time and the
+  values are converted at run time.
+- The size check is in the command, so it works the same with any ICanvas (the real one
+  and the fake one in the tests). Neither command moves the pen.
+- FakeCanvas now records every circle (x, y, radius) and rectangle (x, y, width, height).
+
+#### Code given
+| File | What it does | Commit |
+|---|---|---|
+| `BOOSE\Commands\Circle.cs` | circle r – checks r is not negative, draws centred on the pen | c38e2f3 |
+| `BOOSE\Commands\Rect.cs` | rect w,h – checks sizes are not negative, draws from the pen as top-left | c38e2f3 |
+| `BOOSE\BOOSEarchitecture\CommandFactory.cs` | Registers circle and rect | 256b013 |
+| `BOOSETests\FakeCanvas.cs` | Records circles and rectangles | edfe6c2 |
+| `BOOSETests\CircleTests.cs`, `RectTests.cs` | Unit tests for both commands | 2d40804 |
+
+#### Assumptions and odd points
+1. Shapes are always drawn as outlines (filled = false); BOOSE has no fill command.
+2. A radius or size of 0 is allowed (draws nothing visible) rather than being an error.
+3. The negative-size check is now in two places (command and AppCanvas); the canvas check
+   stays as a safety net for other callers.
+
+### Critique
+**What worked:** Tested in the app with moveto 100,100 / circle 50 / moveto 150,50 /
+rect 50,100: the circle was centred on (100,100) and the rectangle's top-left corner was at
+(150,50), exactly as the brief describes. All 22 unit tests pass. Reusing CanvasCommand
+meant each command was only a few lines.
+
+**Problems and flaws I found:**
+1. **My own mistake – empty test files committed.** In commit edfe6c2 the new
+   CircleTests.cs and RectTests.cs were empty because I hadn't saved them. I noticed the
+   test count hadn't gone up and fixed it in 2d40804. Lesson: run dotnet test and check
+   the count before every commit.
+2. **The fake canvas can't prove the real drawing is right.** The tests check that Circle
+   passes the pen position and radius to the canvas, but FakeCanvas doesn't draw, so they
+   can't catch a mistake in AppCanvas (e.g. drawing the circle from its top-left corner
+   instead of its centre). I checked that by eye in the app instead.
+3. **Size checks are duplicated.** Negative sizes are checked in both the commands and
+   AppCanvas. The AI kept the canvas check as a safety net, but if the rules change, both
+   places must be updated.
+4. **Huge values aren't handled.** `circle 2000000000` passes the checks, but AppCanvas
+   calculates radius * 2, which overflows an int and becomes negative. That would cause
+   a GDI error instead of a clear BOOSE message. Very large sizes should be rejected.
+5. **Zero sizes are silently allowed.** `circle 0` or `rect 0,0` draws nothing and gives
+   no message. Probably fine, but the user gets no feedback.
+6. **The filled flag is never used.** ICanvas supports filled shapes, but BOOSE has no
+   command to turn filling on, so circles and rectangles are always outlines. This could
+   become part of an additional feature.
+
+### Commit
+- Add circle and rect commands with negative size checks
+- Register circle and rect as standard commands
+- Record shapes in FakeCanvas and add unit tests for circle and rect (test files were empty – my mistake)
+- Add unit tests for circle and rect commands
+
+---
+## Entry 6 – 27 Dec 2026 – feature1-basic-drawing (Claude Opus 5.5)
+### Prompt
+Implement the remaining basic drawing commands: pen r,g,b (set the drawing colour; values
+must be 0–255, otherwise a runtime error) and write text (draw text at the pen position;
+text in double quotes should be written without the quotes, and commas inside the text
+must not split it). The brief calls the colour command "pencolour" but the example programs
+use "pen", so support both. Register them, extend FakeCanvas to record text, and write
+MSTest unit tests. XML comments everywhere.
+
+### Response
+#### Design
+```
+ CanvasCommand (abstract)
+   |- Pen        3 params -> each 0..255 ? Canvas.SetColour(r,g,b) : CommandException
+
+ Command (abstract)
+   |- Write      overrides Compile(): the whole parameter text is ONE parameter
+                 "Hello, world" -> quotes removed at compile time -> Canvas.WriteText(text)
+
+ Factory: "pen" and "pencolour" -> new Pen();  "write" -> new Write()
+```
+- Pen reuses CanvasCommand (3 parameters). The 0–255 check is in the command so it can be
+  unit tested with the fake canvas.
+- Write does not split on commas: it overrides Compile() and treats everything after
+  "write" as one parameter. This fixes the comma problem from Entry 1 for write.
+- Registering one class under two names shows the factory's flexibility.
+
+#### Code given
+| File | What it does | Commit |
+|---|---|---|
+| `BOOSE\Commands\Pen.cs` | pen r,g,b – checks 0–255, sets the canvas colour | `a47e6ea` |
+| `BOOSE\Commands\Write.cs` | write text – one parameter, removes surrounding quotes, writes at the pen | `a47e6ea` |
+| `BOOSE\BOOSEarchitecture\CommandFactory.cs` | Registers pen, pencolour and write | `53a7a63` |
+| `BOOSEApp\AppCanvas.cs` | Follow-up: TextFont property (22pt bold), anti-aliased text | `dd6cc81` |
+| `BOOSETests\FakeCanvas.cs` | Records text written | `701e3b6` |
+| `BOOSETests\PenTests.cs`, `WriteTests.cs` | Unit tests | `701e3b6` |
+
+#### Assumptions and odd points
+1. write only handles literal text for now; `write "£" + 10` and `write length * width`
+   need the expression evaluator in the variables step.
+2. Text with an opening quote but no closing quote is written as it is, quote included.
+3. The text is worked out once at compile time; that will have to move to Execute() when
+   variables are added, because their values change while the program runs.
+
+### Critique
+**What worked:** All 31 unit tests pass. In the app, the 1restrictedDrawing example now
+runs: a green circle and a red rectangle. "write "Hello, BOOSE!"" drew blue text at the pen
+position with the comma kept, so overriding Compile() fixed the comma problem from Entry 1
+for write. After the follow-up, the text is large, bold and smooth.
+
+**Problems and flaws I found:**
+1. **The brief and the example programs disagree.** The brief says `pencolour r,g,b` but
+   every example uses `pen r,g,b`. I registered both names for the same class, which
+   also shows the factory's flexibility.
+2. **A bad literal colour is only caught at run time.** `pen 300,0,0` passes compile and
+   fails when it runs. When the value is a plain number, it could be checked at compile
+   time with a line number, like the parameter count.
+3. **The colour check is duplicated** in Pen and AppCanvas.SetColour (the same issue as
+   circle and rect in Entry 5).
+4. **write can't handle expressions yet.** `write "£" + 10` would write the text exactly as
+   typed, including the quotes and the + sign, instead of £10. This needs the expression
+   evaluator from the variables step.
+5. **write works out its text at compile time.** Once variables exist, `write total` must
+   show the value when the line runs, not when it was compiled, so this has to move into
+   Execute().
+6. **Name clash risk.** The BOOSE command class is called Pen, the same as
+   System.Drawing.Pen. AppCanvas only works because it doesn't import BOOSE.Commands;
+   a file that imports both namespaces would need full names.
+7. **Long text isn't wrapped.** With the bigger font, long text simply runs off the edge
+   of the canvas.
+
+### Commit
+- Add pen and write commands
+- Register pen, pencolour and write as standard commands
+- Make canvas text larger, bold and anti-aliased with a configurable TextFont
+- Record text in FakeCanvas and add unit tests for pen and write
+
+
+---
+## Entry 7 – 27 Dec 2026 – feature1-basic-drawing (Claude Opus 5.5)
+### Prompt
+The brief says all example programs in a section must run. Instead of only testing by hand,
+copy the tutor's BOOSEexamplePrograms folder into the repo, make the test project copy the
+.boose files to its output folder, and write unit tests that load and run both programs in
+1BasicDrawing, checking the shapes and colours they produce. XML comments everywhere.
+
+### Response
+#### Design
+```
+ 02Assignment2_BOOSE_ProgrammingLanguage
+ |- BOOSEexamplePrograms\1BasicDrawing\*.boose   (tutor's files, unchanged)
+ |- BOOSETests
+     |- BOOSETests.csproj   copies ..\BOOSEexamplePrograms\**\*.boose to the test output
+     |- TestRunner.RunFile("1BasicDrawing/1restrictedDrawing.boose")
+     |- ExampleProgramTests  [DataRow] one test per example file + detailed checks
+```
+- The example files are kept exactly as the tutor wrote them (including the BOM and
+  Windows line endings), so the tests prove the real files work.
+- One data-driven test runs every basic drawing file; two more check the exact circles,
+  rectangles and final colour each program should produce.
+
+#### Code given
+| File | What it does | Commit |
+|---|---|---|
+| `BOOSEexamplePrograms\` | The tutor's example programs (all sections) | (add hash) |
+| `BOOSETests\BOOSETests.csproj` | Copies the .boose files into the test output folder | (add hash) |
+| `BOOSETests\TestRunner.cs` | New RunFile() helper that loads a .boose file and runs it | (add hash) |
+| `BOOSETests\ExampleProgramTests.cs` | Runs both 1BasicDrawing programs and checks their output | (add hash) |
+
+#### Assumptions and odd points
+1. File.ReadAllText removes the byte order mark (BOM) at the start of the files. If the
+   text were read another way, line 1 would not start with "*" and would fail.
+2. The tests check what is sent to the canvas, not the final picture; the picture itself
+   is checked by eye against the tutor's .png files.
+
+### Critique
+
+**What worked:** All 35 unit tests pass, including the three that load the tutor's real
+1BasicDrawing files. Both example programs also ran in the app, and the unrestricted one
+matched the tutor's 1unrestrictedDrawing.png. Basic drawing (moveto, drawto, circle, rect,
+pen, write) is complete.
+
+**Problems and flaws I found:**
+1. **New example files need a new DataRow.** The csproj copies every .boose file
+   automatically, but the data-driven test only runs the files listed in DataRow. A
+   better version would use DynamicData to find every file in a folder, so a new example
+   is tested without changing the code.
+2. **Detailed tests hard-code the expected shapes.** If the tutor changes an example,
+   those tests will fail even though my interpreter is fine. That's acceptable because
+   it would show me the example changed.
+3. **The unrestricted program draws partly off the canvas.** The first circle (radius 150
+   at 100,150) goes past the top-left edge. It's clipped without any message, as noted
+   in Entries 2 and 4.
+4. **The tests depend on the BOM being removed.** The files start with a byte order mark.
+   File.ReadAllText removes it, but if the program text were read another way, line 1
+   wouldn't start with "*" and would fail as an unknown command.
+5. **The picture is only checked by eye.** FakeCanvas proves the right shapes are sent
+   to the canvas, but comparing the drawing with the .png is still manual.
+6. **The repo now contains the .png images** from the tutor's folder. They aren't needed
+   by the tests, but keeping the folder identical makes it easy to update.
+
+### Commit
+- Add the tutor's BOOSE example programs to the repo for testing
+- Run the 1BasicDrawing example programs as unit tests

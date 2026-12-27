@@ -20,6 +20,24 @@ namespace BOOSE.BOOSEarchitecture
         /// <summary>The number of commands in the program.</summary>
         public int Count => commands.Count;
 
+        /// <summary>
+        /// The canvas that drawing commands draw on. Set by the front end (e.g. a WinForms canvas)
+        /// or by a unit test (a fake canvas). The library only depends on the ICanvas interface.
+        /// </summary>
+        public ICanvas? Canvas { get; set; }
+
+        /// <summary>Creates an empty program with no canvas yet.</summary>
+        public StoredProgram()
+        {
+        }
+
+        /// <summary>Creates an empty program that draws on the given canvas.</summary>
+        /// <param name="canvas">The canvas commands will draw on.</param>
+        public StoredProgram(ICanvas canvas)
+        {
+            Canvas = canvas ?? throw new ArgumentNullException(nameof(canvas));
+        }
+
         /// <summary>Removes all commands and variables so a new program can be parsed.</summary>
         public void Clear()
         {

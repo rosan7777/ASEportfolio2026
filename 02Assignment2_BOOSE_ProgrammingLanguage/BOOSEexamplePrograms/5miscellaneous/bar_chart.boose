@@ -1,0 +1,37 @@
+* Bar Chart Visualiser
+array int scores 6
+int i
+int currentVal
+int barWidth = 30
+int startX = 60
+int baseY = 350
+int posX
+
+poke scores 0 = 45
+poke scores 1 = 82
+poke scores 2 = 60
+poke scores 3 = 95
+poke scores 4 = 30
+poke scores 5 = 74
+
+for i = 0 to 5 step 1
+    peek currentVal = scores i
+    posX = startX + i * 50
+    if currentVal > 70
+        pen 0, 200, 0
+    else
+        if currentVal < 50
+            pen 255, 0, 0
+        else
+            pen 0, 0, 255
+        end if
+    end if
+    moveto posX, baseY - currentVal * 2
+    rect barWidth, currentVal * 2
+    moveto posX, baseY + 15
+    write currentVal
+end for
+
+pen 0, 0, 0
+moveto startX, 40
+write "Student Score Distribution"
