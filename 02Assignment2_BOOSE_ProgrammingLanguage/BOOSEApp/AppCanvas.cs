@@ -1,5 +1,6 @@
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Drawing.Text;
 using BOOSE.Exceptions;
 using BOOSE.Interfaces;
 
@@ -11,13 +12,31 @@ namespace BOOSEApp
     /// </summary>
     public sealed class AppCanvas : ICanvas, IDisposable
     {
-        private readonly Font font = new("Segoe UI", 10);
+        private Font textFont = new("Segoe UI", 22F, FontStyle.Bold);
         private Bitmap? bitmap;
         private Graphics? graphics;
         private Color penColour = Color.Black;
 
         /// <summary>The colour used when the canvas is cleared.</summary>
         public Color BackgroundColour { get; set; } = Color.LightGray;
+
+        /// <summary>
+        /// The font used by WriteText. Defaults to large bold Segoe UI. Setting a new font
+        /// releases the old one.
+        /// </summary>
+        public Font TextFont
+        {
+            get => textFont;
+            set
+            {
+                ArgumentNullException.ThrowIfNull(value);
+                if (!ReferenceEquals(value, textFont))
+                {
+                    textFont.Dispose();
+                    textFont = value;
+                }
+            }
+        }
 
         /// <summary>The pen's current X position.</summary>
         public int Xpos { get; set; }
@@ -46,6 +65,7 @@ namespace BOOSEApp
             bitmap = new Bitmap(width, height);
             graphics = Graphics.FromImage(bitmap);
             graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            graphics.TextRenderingHint = TextRenderingHint.AntiAlias;
             Reset();
             Clear();
         }
@@ -158,12 +178,12 @@ namespace BOOSEApp
             Surface.DrawPolygon(pen, points);
         }
 
-        /// <summary>Writes text with its top-left corner at the pen position.</summary>
+        /// <summary>Writes text in <see cref="TextFont"/> with its top-left corner at the pen position.</summary>
         /// <param name="text">The text to write.</param>
         public void WriteText(string text)
         {
             using var brush = new SolidBrush(penColour);
-            Surface.DrawString(text ?? string.Empty, font, brush, Xpos, Ypos);
+            Surface.DrawString(text ?? string.Empty, textFont, brush, Xpos, Ypos);
         }
 
         /// <summary>Returns the Bitmap being drawn on, for the form to display.</summary>
@@ -179,7 +199,7 @@ namespace BOOSEApp
         {
             graphics?.Dispose();
             bitmap?.Dispose();
-            font.Dispose();
+            textFont.Dispose();
         }
 
         /// <summary>The Graphics object to draw with, or an error if Set() was never called.</summary>
