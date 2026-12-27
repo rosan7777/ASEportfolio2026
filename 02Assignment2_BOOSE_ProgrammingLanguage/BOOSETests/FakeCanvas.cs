@@ -4,8 +4,8 @@ namespace BOOSETests;
 
 /// <summary>
 /// Test double for ICanvas. Draws nothing; it records the pen position, the colour,
-/// and every line, circle and rectangle, so tests can check what a BOOSE program did
-/// without a window.
+/// and every line, circle, rectangle and piece of text, so tests can check what a
+/// BOOSE program did without a window.
 /// </summary>
 public sealed class FakeCanvas : ICanvas
 {
@@ -23,6 +23,9 @@ public sealed class FakeCanvas : ICanvas
 
     /// <summary>Every rectangle drawn, as (left X, top Y, width, height).</summary>
     public List<(int X, int Y, int Width, int Height)> Rects { get; } = new();
+
+    /// <summary>Every piece of text written, as (X, Y, text).</summary>
+    public List<(int X, int Y, string Text)> Texts { get; } = new();
 
     /// <summary>The last colour set.</summary>
     public (int Red, int Green, int Blue) Colour { get; private set; }
@@ -67,8 +70,8 @@ public sealed class FakeCanvas : ICanvas
     /// <summary>Does nothing.</summary>
     public void Tri(int width, int height) { }
 
-    /// <summary>Does nothing (not recorded yet).</summary>
-    public void WriteText(string text) { }
+    /// <summary>Records text written at the pen position.</summary>
+    public void WriteText(string text) => Texts.Add((Xpos, Ypos, text));
 
     /// <summary>Returns a dummy object: there is no real bitmap.</summary>
     public object getBitmap() => new object();
