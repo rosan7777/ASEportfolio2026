@@ -503,3 +503,81 @@ meant each command was only a few lines.
 - Register circle and rect as standard commands
 - Record shapes in FakeCanvas and add unit tests for circle and rect (test files were empty – my mistake)
 - Add unit tests for circle and rect commands
+
+---
+## Entry 6 – 27 Dec 2026 – feature1-basic-drawing (Claude Opus 5.5)
+### Prompt
+Implement the remaining basic drawing commands: pen r,g,b (set the drawing colour; values
+must be 0–255, otherwise a runtime error) and write text (draw text at the pen position;
+text in double quotes should be written without the quotes, and commas inside the text
+must not split it). The brief calls the colour command "pencolour" but the example programs
+use "pen", so support both. Register them, extend FakeCanvas to record text, and write
+MSTest unit tests. XML comments everywhere.
+
+### Response
+#### Design
+```
+ CanvasCommand (abstract)
+   |- Pen        3 params -> each 0..255 ? Canvas.SetColour(r,g,b) : CommandException
+
+ Command (abstract)
+   |- Write      overrides Compile(): the whole parameter text is ONE parameter
+                 "Hello, world" -> quotes removed at compile time -> Canvas.WriteText(text)
+
+ Factory: "pen" and "pencolour" -> new Pen();  "write" -> new Write()
+```
+- Pen reuses CanvasCommand (3 parameters). The 0–255 check is in the command so it can be
+  unit tested with the fake canvas.
+- Write does not split on commas: it overrides Compile() and treats everything after
+  "write" as one parameter. This fixes the comma problem from Entry 1 for write.
+- Registering one class under two names shows the factory's flexibility.
+
+#### Code given
+| File | What it does | Commit |
+|---|---|---|
+| `BOOSE\Commands\Pen.cs` | pen r,g,b – checks 0–255, sets the canvas colour | `a47e6ea` |
+| `BOOSE\Commands\Write.cs` | write text – one parameter, removes surrounding quotes, writes at the pen | `a47e6ea` |
+| `BOOSE\BOOSEarchitecture\CommandFactory.cs` | Registers pen, pencolour and write | `53a7a63` |
+| `BOOSEApp\AppCanvas.cs` | Follow-up: TextFont property (22pt bold), anti-aliased text | `dd6cc81` |
+| `BOOSETests\FakeCanvas.cs` | Records text written | `701e3b6` |
+| `BOOSETests\PenTests.cs`, `WriteTests.cs` | Unit tests | `701e3b6` |
+
+#### Assumptions and odd points
+1. write only handles literal text for now; `write "£" + 10` and `write length * width`
+   need the expression evaluator in the variables step.
+2. Text with an opening quote but no closing quote is written as it is, quote included.
+3. The text is worked out once at compile time; that will have to move to Execute() when
+   variables are added, because their values change while the program runs.
+
+### Critique
+**What worked:** All 31 unit tests pass. In the app, the 1restrictedDrawing example now
+runs: a green circle and a red rectangle. "write "Hello, BOOSE!"" drew blue text at the pen
+position with the comma kept, so overriding Compile() fixed the comma problem from Entry 1
+for write. After the follow-up, the text is large, bold and smooth.
+
+**Problems and flaws I found:**
+1. **The brief and the example programs disagree.** The brief says `pencolour r,g,b` but
+   every example uses `pen r,g,b`. I registered both names for the same class, which
+   also shows the factory's flexibility.
+2. **A bad literal colour is only caught at run time.** `pen 300,0,0` passes compile and
+   fails when it runs. When the value is a plain number, it could be checked at compile
+   time with a line number, like the parameter count.
+3. **The colour check is duplicated** in Pen and AppCanvas.SetColour (the same issue as
+   circle and rect in Entry 5).
+4. **write can't handle expressions yet.** `write "£" + 10` would write the text exactly as
+   typed, including the quotes and the + sign, instead of £10. This needs the expression
+   evaluator from the variables step.
+5. **write works out its text at compile time.** Once variables exist, `write total` must
+   show the value when the line runs, not when it was compiled, so this has to move into
+   Execute().
+6. **Name clash risk.** The BOOSE command class is called Pen, the same as
+   System.Drawing.Pen. AppCanvas only works because it doesn't import BOOSE.Commands;
+   a file that imports both namespaces would need full names.
+7. **Long text isn't wrapped.** With the bigger font, long text simply runs off the edge
+   of the canvas.
+
+### Commit
+- Add pen and write commands
+- Register pen, pencolour and write as standard commands
+- Make canvas text larger, bold and anti-aliased with a configurable TextFont
+- Record text in FakeCanvas and add unit tests for pen and write
