@@ -581,3 +581,71 @@ for write. After the follow-up, the text is large, bold and smooth.
 - Register pen, pencolour and write as standard commands
 - Make canvas text larger, bold and anti-aliased with a configurable TextFont
 - Record text in FakeCanvas and add unit tests for pen and write
+
+
+---
+## Entry 7 – 27 Dec 2026 – feature1-basic-drawing (Claude Opus 5.5)
+### Prompt
+The brief says all example programs in a section must run. Instead of only testing by hand,
+copy the tutor's BOOSEexamplePrograms folder into the repo, make the test project copy the
+.boose files to its output folder, and write unit tests that load and run both programs in
+1BasicDrawing, checking the shapes and colours they produce. XML comments everywhere.
+
+### Response
+#### Design
+```
+ 02Assignment2_BOOSE_ProgrammingLanguage
+ |- BOOSEexamplePrograms\1BasicDrawing\*.boose   (tutor's files, unchanged)
+ |- BOOSETests
+     |- BOOSETests.csproj   copies ..\BOOSEexamplePrograms\**\*.boose to the test output
+     |- TestRunner.RunFile("1BasicDrawing/1restrictedDrawing.boose")
+     |- ExampleProgramTests  [DataRow] one test per example file + detailed checks
+```
+- The example files are kept exactly as the tutor wrote them (including the BOM and
+  Windows line endings), so the tests prove the real files work.
+- One data-driven test runs every basic drawing file; two more check the exact circles,
+  rectangles and final colour each program should produce.
+
+#### Code given
+| File | What it does | Commit |
+|---|---|---|
+| `BOOSEexamplePrograms\` | The tutor's example programs (all sections) | (add hash) |
+| `BOOSETests\BOOSETests.csproj` | Copies the .boose files into the test output folder | (add hash) |
+| `BOOSETests\TestRunner.cs` | New RunFile() helper that loads a .boose file and runs it | (add hash) |
+| `BOOSETests\ExampleProgramTests.cs` | Runs both 1BasicDrawing programs and checks their output | (add hash) |
+
+#### Assumptions and odd points
+1. File.ReadAllText removes the byte order mark (BOM) at the start of the files. If the
+   text were read another way, line 1 would not start with "*" and would fail.
+2. The tests check what is sent to the canvas, not the final picture; the picture itself
+   is checked by eye against the tutor's .png files.
+
+### Critique
+
+**What worked:** All 35 unit tests pass, including the three that load the tutor's real
+1BasicDrawing files. Both example programs also ran in the app, and the unrestricted one
+matched the tutor's 1unrestrictedDrawing.png. Basic drawing (moveto, drawto, circle, rect,
+pen, write) is complete.
+
+**Problems and flaws I found:**
+1. **New example files need a new DataRow.** The csproj copies every .boose file
+   automatically, but the data-driven test only runs the files listed in DataRow. A
+   better version would use DynamicData to find every file in a folder, so a new example
+   is tested without changing the code.
+2. **Detailed tests hard-code the expected shapes.** If the tutor changes an example,
+   those tests will fail even though my interpreter is fine. That's acceptable because
+   it would show me the example changed.
+3. **The unrestricted program draws partly off the canvas.** The first circle (radius 150
+   at 100,150) goes past the top-left edge. It's clipped without any message, as noted
+   in Entries 2 and 4.
+4. **The tests depend on the BOM being removed.** The files start with a byte order mark.
+   File.ReadAllText removes it, but if the program text were read another way, line 1
+   wouldn't start with "*" and would fail as an unknown command.
+5. **The picture is only checked by eye.** FakeCanvas proves the right shapes are sent
+   to the canvas, but comparing the drawing with the .png is still manual.
+6. **The repo now contains the .png images** from the tutor's folder. They aren't needed
+   by the tests, but keeping the folder identical makes it easy to update.
+
+### Commit
+- Add the tutor's BOOSE example programs to the repo for testing
+- Run the 1BasicDrawing example programs as unit tests
