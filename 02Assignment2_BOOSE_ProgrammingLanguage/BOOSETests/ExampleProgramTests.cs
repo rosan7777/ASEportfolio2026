@@ -45,4 +45,37 @@ public sealed class ExampleProgramTests
         Assert.AreEqual(2, canvas.Rects.Count);
         Assert.AreEqual((150, 50, 150, 100), canvas.Rects[1]);
     }
+
+    /// <summary>The int and real examples in 2Variables compile and run without errors.</summary>
+    /// <param name="file">The example file inside BOOSEexamplePrograms.</param>
+    [TestMethod]
+    [DataRow("2Variables/1restrictedInts.boose")]
+    [DataRow("2Variables/1unrestrictedInts.boose")]
+    [DataRow("2Variables/2restrictedReals.boose")]
+    [DataRow("2Variables/2unrestrictedReals.boose")]
+    public void VariablesProgram_RunsWithoutErrors(string file)
+    {
+        TestRunner.RunFile(file);
+    }
+
+    /// <summary>1restrictedInts draws the circle and rectangle using variable values.</summary>
+    [TestMethod]
+    public void RestrictedInts_UsesVariableValues()
+    {
+        FakeCanvas canvas = TestRunner.RunFile("2Variables/1restrictedInts.boose");
+
+        Assert.AreEqual((100, 100, 50), canvas.Circles[0]);
+        Assert.AreEqual((100, 100, 100, 100), canvas.Rects[0]);
+        Assert.AreEqual((0, 255, 0), canvas.Colour);
+    }
+
+    /// <summary>2unrestrictedReals writes 155 and the circumference 174.044086.</summary>
+    [TestMethod]
+    public void UnrestrictedReals_WritesCalculatedValues()
+    {
+        FakeCanvas canvas = TestRunner.RunFile("2Variables/2unrestrictedReals.boose");
+
+        Assert.AreEqual("155", canvas.Texts[0].Text);
+        Assert.AreEqual("174.044086", canvas.Texts[1].Text);
+    }
 }
