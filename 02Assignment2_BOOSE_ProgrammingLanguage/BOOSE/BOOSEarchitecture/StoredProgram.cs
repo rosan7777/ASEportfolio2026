@@ -1,15 +1,17 @@
 using System.Globalization;
 using BOOSE.Commands;
 using BOOSE.Exceptions;
+using BOOSE.Expressions;
 using BOOSE.Interfaces;
 
 namespace BOOSE.BOOSEarchitecture
 {
     /// <summary>
     /// The BOOSE runtime. Holds the compiled commands, the variables and the program counter,
-    /// and runs the commands in order.
+    /// and runs the commands in order. It is also the variable scope that expressions use to
+    /// look up variable values.
     /// </summary>
-    public class StoredProgram : IStoredProgram
+    public class StoredProgram : IStoredProgram, IVariableScope
     {
         private readonly List<Command> commands = new();
         private readonly Dictionary<string, Evaluation> variables = new(StringComparer.OrdinalIgnoreCase);
@@ -77,15 +79,33 @@ namespace BOOSE.BOOSEarchitecture
             return !string.IsNullOrWhiteSpace(varName) && variables.ContainsKey(varName.Trim());
         }
 
-        /// <summary>Returns the value of a variable as a string.</summary>
+        /// <summary>Returns the variable object with this name.</summary>
         /// <param name="varName">The variable name.</param>
-        /// <returns>The value, formatted with the invariant culture.</returns>
-        /// <exception cref="StoredProgramException">Thrown if the variable does not exist.</exception>
-        public string GetVarValue(string varName)
+        /// <returns>The variable.</returns>
+        /// <exception cref="VarException">Thrown if the variable does not exist.</exception>
+        public Evaluation GetVariable(string varName)
         {
             if (!VariableExists(varName))
-                throw new StoredProgramException($"Variable '{varName}' does not exist.");
-            return Convert.ToString(variables[varName.Trim()].Value, CultureInfo.InvariantCulture) ?? string.Empty;
+                throw new VarException($"Variable '{varName}' does not exist.");
+            return variables[varName.Trim()];
+        }
+
+        /// <summary>Returns the current value of a variable, for use in expressions.</summary>
+        /// <param name="name">The variable name.</param>
+        /// <returns>The value (an int or a double).</returns>
+        /// <exception cref="VarException">Thrown if the variable does not exist.</exception>
+        public object GetValue(string name)
+        {
+            return GetVariable(name).Value;
+        }
+
+        /// <summary>Returns the value of a variable as a string.</summary>
+        /// <param name="varName">The variable name.</param>
+        /// <returns>The value, formatted with a dot for decimals.</returns>
+        /// <exception cref="VarException">Thrown if the variable does not exist.</exception>
+        public string GetVarValue(string varName)
+        {
+            return ExpressionNode.Format(GetValue(varName));
         }
 
         /// <summary>
@@ -99,15 +119,21 @@ namespace BOOSE.BOOSEarchitecture
             return !double.TryParse(expression.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out _);
         }
 
-        /// <summary>
-        /// Evaluates an expression using the current variable values. Not implemented in this skeleton.
-        /// </summary>
-        /// <param name="Exp">The expression to evaluate.</param>
-        /// <returns>The result as a string.</returns>
-        /// <exception cref="NotImplementedException">Until the variables step is implemented.</exception>
+        /// <summary>Evaluates an expression using the current variable values.</summary>
+        /// <param name="Exp">The expression, e.g. "2 * radius".</param>
+        /// <returns>The result as text, e.g. "100".</returns>
+        /// <exception cref="BOOSEException">Thrown (as a subclass) if the expression is invalid.</exception>
         public string EvaluateExpression(string Exp)
         {
-            throw new NotImplementedException("Expression evaluation will be added in the variables step.");
+            return ExpressionNode.Format(Evaluate(Exp));
+        }
+
+        /// <summary>Evaluates an expression and returns the raw result.</summary>
+        /// <param name="expression">The expression text.</param>
+        /// <returns>A double, a string or a bool.</returns>
+        public object Evaluate(string expression)
+        {
+            return ExpressionParser.Parse(expression).Evaluate(this);
         }
 
         /// <summary>Sets the program counter back to the first command.</summary>

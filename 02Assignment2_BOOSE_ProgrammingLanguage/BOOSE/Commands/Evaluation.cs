@@ -16,5 +16,15 @@ namespace BOOSE.Commands
 
         /// <summary>The expression after the "=", e.g. "total + 1". Empty if there is none.</summary>
         public string Expression { get; set; } = string.Empty;
+
+        /// <summary>
+        /// Stores a new value in the variable. Subclasses override this to convert the value
+        /// to their own type (e.g. an int variable drops the decimal part).
+        /// </summary>
+        /// <param name="value">The new value.</param>
+        public virtual void SetValue(object value)
+        {
+            Value = value;
+        }
     }
 }
