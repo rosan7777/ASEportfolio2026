@@ -32,10 +32,23 @@ public sealed class MoveToTests
         Assert.ThrowsExactly<ParserException>(() => TestRunner.Run("moveto 100"));
     }
 
-    /// <summary>moveto with a non-number passes compile but fails when it runs.</summary>
+    /// <summary>
+    /// moveto with an undeclared name is now a syntax error (caught at compile time with a
+    /// line number) because parameters are parsed as expressions.
+    /// </summary>
     [TestMethod]
-    public void MoveTo_WithNonNumber_IsRuntimeError()
+    public void MoveTo_WithUndeclaredVariable_IsSyntaxError()
     {
-        Assert.ThrowsExactly<StoredProgramException>(() => TestRunner.Run("moveto abc,10"));
+        Assert.ThrowsExactly<ParserException>(() => TestRunner.Run("moveto abc,10"));
+    }
+
+    /// <summary>moveto accepts variables and expressions as parameters.</summary>
+    [TestMethod]
+    public void MoveTo_WithExpressions_UsesTheirValues()
+    {
+        FakeCanvas canvas = TestRunner.Run("int r = 20\nmoveto r * 2, r + 5");
+
+        Assert.AreEqual(40, canvas.Xpos);
+        Assert.AreEqual(25, canvas.Ypos);
     }
 }
