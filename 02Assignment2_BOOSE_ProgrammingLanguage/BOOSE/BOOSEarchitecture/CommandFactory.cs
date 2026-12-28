@@ -66,6 +66,7 @@ namespace BOOSE.BOOSEarchitecture
             Register("write", () => new Write());
             Register("int", () => new Int());
             Register("real", () => new Real());
+            Register(Parser.AssignmentCommand, () => new Assign());
         }
     }
 }
