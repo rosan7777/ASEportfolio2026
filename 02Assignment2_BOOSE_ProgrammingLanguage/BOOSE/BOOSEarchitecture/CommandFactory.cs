@@ -64,6 +64,8 @@ namespace BOOSE.BOOSEarchitecture
             Register("pen", () => new Pen());
             Register("pencolour", () => new Pen());
             Register("write", () => new Write());
+            Register("int", () => new Int());
+            Register("real", () => new Real());
         }
     }
 }
