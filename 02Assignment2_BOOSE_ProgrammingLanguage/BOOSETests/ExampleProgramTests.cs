@@ -46,13 +46,15 @@ public sealed class ExampleProgramTests
         Assert.AreEqual((150, 50, 150, 100), canvas.Rects[1]);
     }
 
-    /// <summary>The int and real examples in 2Variables compile and run without errors.</summary>
+    /// <summary>Every 2Variables example (ints, reals and arrays) compiles and runs without errors.</summary>
     /// <param name="file">The example file inside BOOSEexamplePrograms.</param>
     [TestMethod]
     [DataRow("2Variables/1restrictedInts.boose")]
     [DataRow("2Variables/1unrestrictedInts.boose")]
     [DataRow("2Variables/2restrictedReals.boose")]
     [DataRow("2Variables/2unrestrictedReals.boose")]
+    [DataRow("2Variables/3restrictedArrays.boose")]
+    [DataRow("2Variables/3unrestrictedArrays.boose")]
     public void VariablesProgram_RunsWithoutErrors(string file)
     {
         TestRunner.RunFile(file);
@@ -77,5 +79,15 @@ public sealed class ExampleProgramTests
 
         Assert.AreEqual("155", canvas.Texts[0].Text);
         Assert.AreEqual("174.044086", canvas.Texts[1].Text);
+    }
+
+    /// <summary>3restrictedArrays draws a circle of radius 99 and writes £99.99, both read from arrays.</summary>
+    [TestMethod]
+    public void RestrictedArrays_UsesArrayValues()
+    {
+        FakeCanvas canvas = TestRunner.RunFile("2Variables/3restrictedArrays.boose");
+
+        Assert.AreEqual(99, canvas.Circles[0].Radius);
+        Assert.AreEqual("£99.99", canvas.Texts[0].Text);
     }
 }
