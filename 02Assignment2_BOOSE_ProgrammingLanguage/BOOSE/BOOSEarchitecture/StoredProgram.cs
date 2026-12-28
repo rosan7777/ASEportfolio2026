@@ -93,10 +93,13 @@ namespace BOOSE.BOOSEarchitecture
         /// <summary>Returns the current value of a variable, for use in expressions.</summary>
         /// <param name="name">The variable name.</param>
         /// <returns>The value (an int or a double).</returns>
-        /// <exception cref="VarException">Thrown if the variable does not exist.</exception>
+        /// <exception cref="VarException">Thrown if the variable does not exist or is an array.</exception>
         public object GetValue(string name)
         {
-            return GetVariable(name).Value;
+            Evaluation variable = GetVariable(name);
+            if (variable is ArrayVariable)
+                throw new VarException($"'{name}' is an array: use peek to read one of its elements.");
+            return variable.Value;
         }
 
         /// <summary>Returns the value of a variable as a string.</summary>
