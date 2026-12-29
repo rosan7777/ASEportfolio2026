@@ -729,3 +729,88 @@ StoredProgram, which shows the IVariableScope interface really separates the two
 ### Commit
 - Add expression tree node classes and IVariableScope interface (Interpreter pattern)
 - Add ExpressionParser: tokeniser and recursive-descent parser with operator precedence
+
+
+---
+## Entry 9 – 28 Dec 2026 – feature2-variables: int, real and assignment (Claude Opus 5.5)
+### Prompt
+Using the expression evaluator, add `int name [= expression]`, `real name [= expression]`
+and assignment `name = expression` (with or without spaces, e.g. `x=5`). Drawing commands
+and write must accept variables and expressions as parameters, e.g. `circle radius` and
+`write length * width`. Declaring a variable twice, a bad name, or using an undeclared
+variable must be syntax errors with line numbers. int must drop decimals; real keeps
+them. Write MSTest unit tests and run the four int/real example programs as tests.
+
+### Response
+#### Design
+```
+ Evaluation
+   |- VariableDeclaration (abstract, Template Method)
+   |     compile: check the name, read the starting expression, register the variable
+   |     run:     work out the expression and convert it
+   |       |- Int    converts by dropping the decimals (with a range check)
+   |       |- Real   keeps the decimals
+ Command
+   |- Assign   stores the value of an expression in an existing variable
+
+ Parser:   a line that starts with a name followed by a single equals sign is an assignment
+ Compile:  every expression is parsed and every variable in it must already be declared
+ Run:      drawing commands work out their expressions and round them to whole numbers
+```
+- VariableDeclaration holds everything int and real share; each subclass only says how
+  a value is converted (Template Method pattern).
+- Variables are registered at compile time, so a later line that uses an undeclared
+  variable is reported before the program runs.
+- Expressions are evaluated in Execute(), so values are read when the line runs. This
+  fixes the "write works out its text at compile time" problem from Entry 6.
+
+#### Code given
+| File | What it does | Commit |
+|---|---|---|
+| `BOOSE\BOOSEarchitecture\StoredProgram.cs` | Implements IVariableScope, stores variables, evaluates expressions | `638dc13` |
+| `BOOSE\Commands\Command.cs`, `Evaluation.cs` | ParseExpression with compile-time variable checks; SetValue | `638dc13` |
+| `BOOSE\Commands\VariableDeclaration.cs` | Shared base class for int and real | `3ac5a16` |
+| `BOOSE\Commands\Int.cs`, `Real.cs` | int and real declarations | `3ac5a16` |
+| `BOOSE\BOOSEarchitecture\CommandFactory.cs` | Registers int, real and assign | `3ac5a16`, `2ac5e2a` |
+| `BOOSE\Commands\Assign.cs` | name = expression | `2ac5e2a` |
+| `BOOSE\BOOSEarchitecture\Parser.cs` | Recognises assignments with or without spaces | `2ac5e2a` |
+| `BOOSE\Commands\Write.cs` | Writes the value of an expression | `07d5d64` |
+| `BOOSE\Commands\CanvasCommand.cs` | Parameters are expressions | `197f5e8` |
+| `BOOSETests\MoveToTests.cs` | Tests for variables in moveto | `07d5d64` |
+| `BOOSETests\DictionaryScope.cs`, `ExpressionParserTests.cs`, `IntTests.cs`, `RealTests.cs`, `AssignTests.cs`, `ExampleProgramTests.cs` | Unit tests | `52c5b0e` |
+
+#### Assumptions and odd points
+1. Variable names are not case-sensitive (`Radius` and `radius` are the same variable).
+2. int truncates towards zero (7.9 becomes 7, -7.9 becomes -7), like a C# cast.
+3. Drawing parameters are rounded to the nearest whole number (`circle 10.6` draws 11).
+4. A variable without a value starts at 0.
+
+### Critique
+**What worked:** All four int/real example programs run. 1restrictedInts draws the green
+circle and rectangle using variables, and 2unrestrictedReals writes 155 and 174.044086.
+82 unit tests pass.
+
+**Problems and flaws I found:**
+1. **I committed a change without one of its files.** In 07d5d64, CanvasCommand.cs wasn't
+   saved, so two tests failed on that commit; 197f5e8 fixed it. Lesson: check
+   `git status` and run the tests before every commit. The same thing happened again
+   with RealTests.cs (it was empty), but I caught that one before committing.
+2. **int and drawing commands round differently.** `int x = 7.9` gives 7, but
+   `circle 7.9` draws radius 8. Both are reasonable, but it's inconsistent.
+3. **Re-declaring inside a loop will be a problem later.** Variables are registered at
+   compile time, which is fine now. A method's local variables may need their own scope
+   when methods are added.
+4. **There's no text (string) variable type.** `write "£" + y` works, but text can't be
+   stored in a variable. The brief doesn't ask for it.
+5. **A variable can be used before its line runs** if a jump goes backwards over it. When
+   loops arrive, the value it has is whatever it had last, not 0.
+6. **Out-of-range ints** (bigger than about 2.1 billion) are a runtime error, not a
+   compile-time error, even when the value is a plain number.
+
+### Commit
+- StoredProgram implements IVariableScope and evaluates expressions; commands parse expressions at compile time
+- Add int and real variable declarations with a shared VariableDeclaration base class
+- Add assignment command and detect assignments with or without spaces
+- Allow variables and expressions in drawing command parameters and write
+- Parse drawing command parameters as expressions (CanvasCommand was missed in the previous commit)
+- Add unit tests for expressions, int, real and assignment, and run the 2Variables int/real examples
