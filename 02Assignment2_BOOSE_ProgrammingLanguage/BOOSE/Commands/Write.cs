@@ -1,11 +1,11 @@
-using BOOSE.Exceptions;
+﻿using BOOSE.Exceptions;
 using BOOSE.Expressions;
 
 namespace BOOSE.Commands
 {
     /// <summary>
     /// BOOSE command "write expression": draws the value of an expression at the pen position,
-    /// e.g. write "Hello", write length * width, write "�" + price. Everything after "write" is
+    /// e.g. write "Hello", write length * width, write "£" + price. Everything after "write" is
     /// one expression, so commas inside text are kept.
     /// </summary>
     public class Write : Command

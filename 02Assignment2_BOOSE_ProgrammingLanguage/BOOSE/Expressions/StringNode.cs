@@ -1,6 +1,6 @@
-namespace BOOSE.Expressions
+﻿namespace BOOSE.Expressions
 {
-    /// <summary>Text written in double quotes in the expression, e.g. "�".</summary>
+    /// <summary>Text written in double quotes in the expression, e.g. "£".</summary>
     public class StringNode : ExpressionNode
     {
         private readonly string text;

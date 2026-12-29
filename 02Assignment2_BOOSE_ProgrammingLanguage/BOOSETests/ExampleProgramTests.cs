@@ -1,4 +1,4 @@
-namespace BOOSETests;
+ï»¿namespace BOOSETests;
 
 /// <summary>
 /// Runs the tutor's example BOOSE programs from the BOOSEexamplePrograms folder.
@@ -81,13 +81,13 @@ public sealed class ExampleProgramTests
         Assert.AreEqual("174.044086", canvas.Texts[1].Text);
     }
 
-    /// <summary>3restrictedArrays draws a circle of radius 99 and writes £99.99, both read from arrays.</summary>
+    /// <summary>3restrictedArrays draws a circle of radius 99 and writes Â£99.99, both read from arrays.</summary>
     [TestMethod]
     public void RestrictedArrays_UsesArrayValues()
     {
         FakeCanvas canvas = TestRunner.RunFile("2Variables/3restrictedArrays.boose");
 
         Assert.AreEqual(99, canvas.Circles[0].Radius);
-        Assert.AreEqual("£99.99", canvas.Texts[0].Text);
+        Assert.AreEqual("Â£99.99", canvas.Texts[0].Text);
     }
 }
