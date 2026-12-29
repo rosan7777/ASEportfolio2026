@@ -814,3 +814,76 @@ circle and rectangle using variables, and 2unrestrictedReals writes 155 and 174.
 - Allow variables and expressions in drawing command parameters and write
 - Parse drawing command parameters as expressions (CanvasCommand was missed in the previous commit)
 - Add unit tests for expressions, int, real and assignment, and run the 2Variables int/real examples
+
+
+
+---
+## Entry 10 – 28 Dec 2026 – feature2-variables: arrays, peek and poke (Claude Opus 5.5)
+### Prompt
+Add arrays as described in the BOOSE guide: `array int|real name size`, `poke name index =
+expression` to store a value and `peek variable = name index` to read one. Indexes start
+at 0. Support an optional second size for a two-dimensional array (`array int grid 10,2`).
+An index out of range, or a size that isn't a positive whole number, must be a runtime
+error; an undeclared array or a bad type must be a syntax error. Peek and poke should
+share code. Write unit tests and run both array example programs.
+
+### Response
+#### Design
+```
+ Evaluation
+   |- ArrayVariable    the sizes and one flat list of elements
+                       (a 2D position becomes  row x columns + column, bounds checked)
+ Command
+   |- ArrayAccess (abstract)   shared: read the array name and index(es),
+        |                      check the array exists, work out the indexes when it runs
+        |- Poke    stores a value in one element
+        |- Peek    copies one element into a variable
+
+ Using an array name directly in an expression -> VarException ("use peek")
+```
+- ArrayAccess holds the code peek and poke share, so neither repeats the other.
+- A 2D array is stored as one flat list. This keeps one code path for 1D and 2D.
+- Sizes are expressions, so `array int nums size` works, and are checked when the line runs.
+
+#### Code given
+| File | What it does | Commit |
+|---|---|---|
+| `BOOSE\Commands\ArrayVariable.cs` | Array declaration, elements, bounds checking | `8321872` |
+| `BOOSE\Commands\ArrayAccess.cs` | Shared base class for peek and poke | `8321872` |
+| `BOOSE\Commands\Poke.cs`, `Peek.cs` | Write and read one element | `8321872` |
+| `BOOSE\BOOSEarchitecture\StoredProgram.cs` | Array names can't be used directly in expressions | `8321872` |
+| `BOOSE\BOOSEarchitecture\CommandFactory.cs` | Registers array, poke and peek | `1f1c94a` |
+| `BOOSETests\ArrayTests.cs`, `ExampleProgramTests.cs` | Unit tests and the two array examples | `ce5917f` |
+
+#### Assumptions and odd points
+1. At most two dimensions, and at most 1,000,000 elements per size, to stop a typing
+   mistake from using all the memory.
+2. An int array truncates values stored in it, the same as an int variable.
+3. Using an array name in an expression (`write nums`) is an error; peek must be used.
+
+### Critique
+**What worked:** Both array examples pass as unit tests: 3restrictedArrays draws a circle
+of radius 99 and writes £99.99, both read from arrays. The 3unrestrictedArrays file says
+"you will need to replace the Array class", but because this year everything is written
+from scratch, it ran without changes. 97 unit tests pass.
+
+**Problems and flaws I found:**
+1. **I missed a file again.** In 8321872, CommandFactory.cs wasn't saved, so `array`,
+   `poke` and `peek` weren't registered and the array programs would have failed with
+   "No such command". The commit showed 5 files instead of 6; 1f1c94a fixed it. I now
+   count the files in `git status` before committing.
+2. **The total size isn't limited.** Each size is limited to 1,000,000, but a 2D array of
+   1,000,000 × 1,000,000 overflows the multiplication. The total should also be limited.
+3. **The 2D size uses a comma** (`10,2`), which differs from how indexes look in most
+   languages. It follows the comma style of the other BOOSE commands.
+4. **peek and poke use different orders.** poke is `array index = value`, peek is
+   `variable = array index`. That follows the BOOSE guide, but it's easy to mix up.
+5. **The array check is in two places.** StoredProgram.GetValue and Peek both check for
+   ArrayVariable. A single helper would be tidier.
+6. **Fractional indexes are rejected, not rounded.** `peek x = nums 2.5` is an error.
+   That's deliberate, but drawing parameters round, so it's another inconsistency.
+
+### Commit
+- Add arrays with peek and poke, including two-dimensional arrays and bounds checking
+- Register the array, poke and peek commands in the factory (missed in the previous commit)
+- Add unit tests for arrays, peek and poke, and run the 2Variables array examples
