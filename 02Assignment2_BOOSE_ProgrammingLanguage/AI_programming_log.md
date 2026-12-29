@@ -649,3 +649,83 @@ pen, write) is complete.
 ### Commit
 - Add the tutor's BOOSE example programs to the repo for testing
 - Run the 1BasicDrawing example programs as unit tests
+
+
+---
+
+---
+## Entry 8 – 28 Dec 2026 – feature2-variables: expressions (Claude Opus 5.5)
+### Prompt
+Variables need expressions such as `2*radius`, `height - 15`, `2 * pi * radius` and
+`"£" + y`. Design an expression evaluator for the BOOSE library from scratch, with no
+external libraries or DataTable.Compute. It must support + - * / %, brackets, unary minus,
+comparisons (< > <= >= = == != <>) and && || for the later if/while work, and text joined
+with +. Syntax errors must be found at compile time; division by zero is a runtime error.
+The evaluator should not depend on StoredProgram directly. XML comments everywhere.
+
+### Response
+#### Design (Interpreter pattern)
+```
+ Expression text  2 * pi * radius
+        |
+        |  ExpressionParser  (splits into tokens, then builds a tree)
+        v
+            [ multiply ]
+            /          \
+     [ multiply ]    [ radius ]
+       /      \
+    [ 2 ]    [ pi ]
+
+ Precedence (lowest to highest):
+   or  >  and  >  comparisons  >  plus/minus  >  times/divide  >  unary minus  >  numbers, names, brackets
+
+ Each node works out its value, asking IVariableScope for variable values
+```
+- Each kind of expression is its own class (NumberNode, StringNode, VariableNode,
+  UnaryNode, BinaryNode), all inheriting from ExpressionNode: this is the Interpreter
+  design pattern.
+- The tree is built once at compile time and evaluated every time the line runs, so a
+  loop doesn't parse the same text again and again.
+- IVariableScope is my own interface (GetValue, VariableExists). StoredProgram implements
+  it, and the tests use a dictionary instead, so the evaluator can be tested on its own.
+- VariableNames() lists every variable in an expression, so undeclared variables can be
+  reported at compile time with a line number.
+
+#### Code given
+| File | What it does | Commit |
+|---|---|---|
+| `BOOSE\Expressions\IVariableScope.cs` | My own interface for looking up variable values | `0d67c24` |
+| `BOOSE\Expressions\ExpressionNode.cs` | Abstract node, ToNumber and Format helpers | `0d67c24` |
+| `BOOSE\Expressions\NumberNode.cs`, `StringNode.cs`, `VariableNode.cs` | Leaf nodes | `0d67c24` |
+| `BOOSE\Expressions\UnaryNode.cs`, `BinaryNode.cs` | Operators, division by zero check, text joining | `0d67c24` |
+| `BOOSE\Expressions\ExpressionParser.cs` | Tokeniser and recursive-descent parser | `9659994` |
+
+#### Assumptions and odd points
+1. All numbers are calculated as double; int variables convert the result when it is stored.
+2. A single `=` inside an expression means "equals" (comparison), as in the BOOSE guide.
+3. Results are formatted with up to 15 significant digits and a dot for decimals,
+   whatever the PC's language settings are.
+
+### Critique
+**What worked:** The parser handled every expression in the 2Variables examples.
+`2 * pi * radius` with pi = 3.14159 and radius = 27.7 gives 174.044086, and `"£" + y` gives
+£99.99. 25 unit tests in ExpressionParserTests pass, using a dictionary scope instead of
+StoredProgram, which shows the IVariableScope interface really separates the two.
+
+**Problems and flaws I found:**
+1. **Doubles aren't exact.** 0.1 + 0.2 is stored as 0.30000000000000004. Formatting to 15
+   digits hides this when writing, but a comparison like `x == 0.3` could still be false.
+2. **`=` means two things.** At the start of a line it's an assignment, inside an
+   expression it's a comparison. It works, but it's confusing for the user.
+3. **Error messages don't point at the column.** "Unexpected token" gives the line number
+   but not where in the line the problem is.
+4. **No functions.** There's no sqrt, sin or random. They aren't needed for the examples,
+   but they'd be easy to add as a new node type.
+5. **Text and numbers can be mixed silently.** `"5" + 3` gives the text "53", not 8.
+   That matches the BOOSE guide, but could surprise a user.
+6. **A very long expression could overflow the stack**, because each bracket adds a
+   recursive call. That's very unlikely for BOOSE programs.
+
+### Commit
+- Add expression tree node classes and IVariableScope interface (Interpreter pattern)
+- Add ExpressionParser: tokeniser and recursive-descent parser with operator precedence
