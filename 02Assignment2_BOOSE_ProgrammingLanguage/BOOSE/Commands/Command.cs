@@ -1,5 +1,6 @@
 using BOOSE.BOOSEarchitecture;
 using BOOSE.Exceptions;
+using BOOSE.Expressions;
 using BOOSE.Interfaces;
 
 namespace BOOSE.Commands
@@ -59,5 +60,23 @@ namespace BOOSE.Commands
         /// </summary>
         /// <param name="Parameters">The parameters after splitting.</param>
         public abstract void CheckParameters(string[] Parameters);
+
+        /// <summary>
+        /// Parses an expression at compile time and checks that every variable it uses has
+        /// already been declared, so mistakes are reported as syntax errors with a line number.
+        /// </summary>
+        /// <param name="text">The expression text.</param>
+        /// <returns>The parsed expression tree, ready to evaluate at run time.</returns>
+        /// <exception cref="CommandException">Thrown for a syntax error or an undeclared variable.</exception>
+        protected ExpressionNode ParseExpression(string text)
+        {
+            ExpressionNode node = ExpressionParser.Parse(text);
+            foreach (string name in node.VariableNames())
+            {
+                if (!Program.VariableExists(name))
+                    throw new CommandException($"Variable '{name}' has not been declared.");
+            }
+            return node;
+        }
     }
 }

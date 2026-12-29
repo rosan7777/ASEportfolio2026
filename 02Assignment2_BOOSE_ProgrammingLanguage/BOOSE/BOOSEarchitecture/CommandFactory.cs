@@ -64,6 +64,12 @@ namespace BOOSE.BOOSEarchitecture
             Register("pen", () => new Pen());
             Register("pencolour", () => new Pen());
             Register("write", () => new Write());
+            Register("int", () => new Int());
+            Register("real", () => new Real());
+            Register(Parser.AssignmentCommand, () => new Assign());
+            Register("array", () => new ArrayVariable());
+            Register("poke", () => new Poke());
+            Register("peek", () => new Peek());
         }
     }
 }

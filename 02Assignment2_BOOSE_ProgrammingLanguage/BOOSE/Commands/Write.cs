@@ -1,28 +1,27 @@
 using BOOSE.Exceptions;
+using BOOSE.Expressions;
 
 namespace BOOSE.Commands
 {
     /// <summary>
-    /// BOOSE command "write text": draws text at the pen position. Everything after "write"
-    /// is one parameter, so commas inside the text are kept. Surrounding double quotes are removed.
+    /// BOOSE command "write expression": draws the value of an expression at the pen position,
+    /// e.g. write "Hello", write length * width, write "£" + price. Everything after "write" is
+    /// one expression, so commas inside text are kept.
     /// </summary>
     public class Write : Command
     {
-        /// <summary>The text to draw, worked out at compile time.</summary>
-        private string text = string.Empty;
+        /// <summary>The parsed expression, evaluated each time the command runs.</summary>
+        private ExpressionNode? expression;
 
-        /// <summary>
-        /// Treats the whole parameter text as one parameter (no splitting on commas),
-        /// checks it and removes surrounding quotes.
-        /// </summary>
+        /// <summary>Treats the whole parameter text as one expression and parses it.</summary>
         public override void Compile()
         {
             CheckParameters(new[] { ParameterList });
-            text = Unquote(ParameterList);
+            expression = ParseExpression(ParameterList);
         }
 
         /// <summary>Checks that there is something to write.</summary>
-        /// <param name="Parameters">The single parameter (the whole text).</param>
+        /// <param name="Parameters">The single parameter (the whole expression).</param>
         /// <exception cref="CommandException">Thrown if there is nothing to write.</exception>
         public override void CheckParameters(string[] Parameters)
         {
@@ -30,21 +29,10 @@ namespace BOOSE.Commands
                 throw new CommandException("Invalid number of parameters in write command: it needs something to write.");
         }
 
-        /// <summary>Draws the text on the canvas at the pen position.</summary>
+        /// <summary>Works out the expression's current value and draws it as text.</summary>
         public override void Execute()
         {
-            Canvas.WriteText(text);
-        }
-
-        /// <summary>Removes one pair of surrounding double quotes, if there are any.</summary>
-        /// <param name="value">The raw parameter text.</param>
-        /// <returns>The text without its surrounding quotes.</returns>
-        private static string Unquote(string value)
-        {
-            string trimmed = value.Trim();
-            if (trimmed.Length >= 2 && trimmed.StartsWith('"') && trimmed.EndsWith('"'))
-                return trimmed.Substring(1, trimmed.Length - 2);
-            return trimmed;
+            Canvas.WriteText(ExpressionNode.Format(expression!.Evaluate(Program)));
         }
     }
 }

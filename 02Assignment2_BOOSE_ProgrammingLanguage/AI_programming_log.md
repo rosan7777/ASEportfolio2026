@@ -649,3 +649,241 @@ pen, write) is complete.
 ### Commit
 - Add the tutor's BOOSE example programs to the repo for testing
 - Run the 1BasicDrawing example programs as unit tests
+
+
+---
+
+---
+## Entry 8 – 28 Dec 2026 – feature2-variables: expressions (Claude Opus 5.5)
+### Prompt
+Variables need expressions such as `2*radius`, `height - 15`, `2 * pi * radius` and
+`"£" + y`. Design an expression evaluator for the BOOSE library from scratch, with no
+external libraries or DataTable.Compute. It must support + - * / %, brackets, unary minus,
+comparisons (< > <= >= = == != <>) and && || for the later if/while work, and text joined
+with +. Syntax errors must be found at compile time; division by zero is a runtime error.
+The evaluator should not depend on StoredProgram directly. XML comments everywhere.
+
+### Response
+#### Design (Interpreter pattern)
+```
+ Expression text  2 * pi * radius
+        |
+        |  ExpressionParser  (splits into tokens, then builds a tree)
+        v
+            [ multiply ]
+            /          \
+     [ multiply ]    [ radius ]
+       /      \
+    [ 2 ]    [ pi ]
+
+ Precedence (lowest to highest):
+   or  >  and  >  comparisons  >  plus/minus  >  times/divide  >  unary minus  >  numbers, names, brackets
+
+ Each node works out its value, asking IVariableScope for variable values
+```
+- Each kind of expression is its own class (NumberNode, StringNode, VariableNode,
+  UnaryNode, BinaryNode), all inheriting from ExpressionNode: this is the Interpreter
+  design pattern.
+- The tree is built once at compile time and evaluated every time the line runs, so a
+  loop doesn't parse the same text again and again.
+- IVariableScope is my own interface (GetValue, VariableExists). StoredProgram implements
+  it, and the tests use a dictionary instead, so the evaluator can be tested on its own.
+- VariableNames() lists every variable in an expression, so undeclared variables can be
+  reported at compile time with a line number.
+
+#### Code given
+| File | What it does | Commit |
+|---|---|---|
+| `BOOSE\Expressions\IVariableScope.cs` | My own interface for looking up variable values | `0d67c24` |
+| `BOOSE\Expressions\ExpressionNode.cs` | Abstract node, ToNumber and Format helpers | `0d67c24` |
+| `BOOSE\Expressions\NumberNode.cs`, `StringNode.cs`, `VariableNode.cs` | Leaf nodes | `0d67c24` |
+| `BOOSE\Expressions\UnaryNode.cs`, `BinaryNode.cs` | Operators, division by zero check, text joining | `0d67c24` |
+| `BOOSE\Expressions\ExpressionParser.cs` | Tokeniser and recursive-descent parser | `9659994` |
+
+#### Assumptions and odd points
+1. All numbers are calculated as double; int variables convert the result when it is stored.
+2. A single `=` inside an expression means "equals" (comparison), as in the BOOSE guide.
+3. Results are formatted with up to 15 significant digits and a dot for decimals,
+   whatever the PC's language settings are.
+
+### Critique
+**What worked:** The parser handled every expression in the 2Variables examples.
+`2 * pi * radius` with pi = 3.14159 and radius = 27.7 gives 174.044086, and `"£" + y` gives
+£99.99. 25 unit tests in ExpressionParserTests pass, using a dictionary scope instead of
+StoredProgram, which shows the IVariableScope interface really separates the two.
+
+**Problems and flaws I found:**
+1. **Doubles aren't exact.** 0.1 + 0.2 is stored as 0.30000000000000004. Formatting to 15
+   digits hides this when writing, but a comparison like `x == 0.3` could still be false.
+2. **`=` means two things.** At the start of a line it's an assignment, inside an
+   expression it's a comparison. It works, but it's confusing for the user.
+3. **Error messages don't point at the column.** "Unexpected token" gives the line number
+   but not where in the line the problem is.
+4. **No functions.** There's no sqrt, sin or random. They aren't needed for the examples,
+   but they'd be easy to add as a new node type.
+5. **Text and numbers can be mixed silently.** `"5" + 3` gives the text "53", not 8.
+   That matches the BOOSE guide, but could surprise a user.
+6. **A very long expression could overflow the stack**, because each bracket adds a
+   recursive call. That's very unlikely for BOOSE programs.
+
+### Commit
+- Add expression tree node classes and IVariableScope interface (Interpreter pattern)
+- Add ExpressionParser: tokeniser and recursive-descent parser with operator precedence
+
+
+---
+## Entry 9 – 28 Dec 2026 – feature2-variables: int, real and assignment (Claude Opus 5.5)
+### Prompt
+Using the expression evaluator, add `int name [= expression]`, `real name [= expression]`
+and assignment `name = expression` (with or without spaces, e.g. `x=5`). Drawing commands
+and write must accept variables and expressions as parameters, e.g. `circle radius` and
+`write length * width`. Declaring a variable twice, a bad name, or using an undeclared
+variable must be syntax errors with line numbers. int must drop decimals; real keeps
+them. Write MSTest unit tests and run the four int/real example programs as tests.
+
+### Response
+#### Design
+```
+ Evaluation
+   |- VariableDeclaration (abstract, Template Method)
+   |     compile: check the name, read the starting expression, register the variable
+   |     run:     work out the expression and convert it
+   |       |- Int    converts by dropping the decimals (with a range check)
+   |       |- Real   keeps the decimals
+ Command
+   |- Assign   stores the value of an expression in an existing variable
+
+ Parser:   a line that starts with a name followed by a single equals sign is an assignment
+ Compile:  every expression is parsed and every variable in it must already be declared
+ Run:      drawing commands work out their expressions and round them to whole numbers
+```
+- VariableDeclaration holds everything int and real share; each subclass only says how
+  a value is converted (Template Method pattern).
+- Variables are registered at compile time, so a later line that uses an undeclared
+  variable is reported before the program runs.
+- Expressions are evaluated in Execute(), so values are read when the line runs. This
+  fixes the "write works out its text at compile time" problem from Entry 6.
+
+#### Code given
+| File | What it does | Commit |
+|---|---|---|
+| `BOOSE\BOOSEarchitecture\StoredProgram.cs` | Implements IVariableScope, stores variables, evaluates expressions | `638dc13` |
+| `BOOSE\Commands\Command.cs`, `Evaluation.cs` | ParseExpression with compile-time variable checks; SetValue | `638dc13` |
+| `BOOSE\Commands\VariableDeclaration.cs` | Shared base class for int and real | `3ac5a16` |
+| `BOOSE\Commands\Int.cs`, `Real.cs` | int and real declarations | `3ac5a16` |
+| `BOOSE\BOOSEarchitecture\CommandFactory.cs` | Registers int, real and assign | `3ac5a16`, `2ac5e2a` |
+| `BOOSE\Commands\Assign.cs` | name = expression | `2ac5e2a` |
+| `BOOSE\BOOSEarchitecture\Parser.cs` | Recognises assignments with or without spaces | `2ac5e2a` |
+| `BOOSE\Commands\Write.cs` | Writes the value of an expression | `07d5d64` |
+| `BOOSE\Commands\CanvasCommand.cs` | Parameters are expressions | `197f5e8` |
+| `BOOSETests\MoveToTests.cs` | Tests for variables in moveto | `07d5d64` |
+| `BOOSETests\DictionaryScope.cs`, `ExpressionParserTests.cs`, `IntTests.cs`, `RealTests.cs`, `AssignTests.cs`, `ExampleProgramTests.cs` | Unit tests | `52c5b0e` |
+
+#### Assumptions and odd points
+1. Variable names are not case-sensitive (`Radius` and `radius` are the same variable).
+2. int truncates towards zero (7.9 becomes 7, -7.9 becomes -7), like a C# cast.
+3. Drawing parameters are rounded to the nearest whole number (`circle 10.6` draws 11).
+4. A variable without a value starts at 0.
+
+### Critique
+**What worked:** All four int/real example programs run. 1restrictedInts draws the green
+circle and rectangle using variables, and 2unrestrictedReals writes 155 and 174.044086.
+82 unit tests pass.
+
+**Problems and flaws I found:**
+1. **I committed a change without one of its files.** In 07d5d64, CanvasCommand.cs wasn't
+   saved, so two tests failed on that commit; 197f5e8 fixed it. Lesson: check
+   `git status` and run the tests before every commit. The same thing happened again
+   with RealTests.cs (it was empty), but I caught that one before committing.
+2. **int and drawing commands round differently.** `int x = 7.9` gives 7, but
+   `circle 7.9` draws radius 8. Both are reasonable, but it's inconsistent.
+3. **Re-declaring inside a loop will be a problem later.** Variables are registered at
+   compile time, which is fine now. A method's local variables may need their own scope
+   when methods are added.
+4. **There's no text (string) variable type.** `write "£" + y` works, but text can't be
+   stored in a variable. The brief doesn't ask for it.
+5. **A variable can be used before its line runs** if a jump goes backwards over it. When
+   loops arrive, the value it has is whatever it had last, not 0.
+6. **Out-of-range ints** (bigger than about 2.1 billion) are a runtime error, not a
+   compile-time error, even when the value is a plain number.
+
+### Commit
+- StoredProgram implements IVariableScope and evaluates expressions; commands parse expressions at compile time
+- Add int and real variable declarations with a shared VariableDeclaration base class
+- Add assignment command and detect assignments with or without spaces
+- Allow variables and expressions in drawing command parameters and write
+- Parse drawing command parameters as expressions (CanvasCommand was missed in the previous commit)
+- Add unit tests for expressions, int, real and assignment, and run the 2Variables int/real examples
+
+
+
+---
+## Entry 10 – 28 Dec 2026 – feature2-variables: arrays, peek and poke (Claude Opus 5.5)
+### Prompt
+Add arrays as described in the BOOSE guide: `array int|real name size`, `poke name index =
+expression` to store a value and `peek variable = name index` to read one. Indexes start
+at 0. Support an optional second size for a two-dimensional array (`array int grid 10,2`).
+An index out of range, or a size that isn't a positive whole number, must be a runtime
+error; an undeclared array or a bad type must be a syntax error. Peek and poke should
+share code. Write unit tests and run both array example programs.
+
+### Response
+#### Design
+```
+ Evaluation
+   |- ArrayVariable    the sizes and one flat list of elements
+                       (a 2D position becomes  row x columns + column, bounds checked)
+ Command
+   |- ArrayAccess (abstract)   shared: read the array name and index(es),
+        |                      check the array exists, work out the indexes when it runs
+        |- Poke    stores a value in one element
+        |- Peek    copies one element into a variable
+
+ Using an array name directly in an expression -> VarException ("use peek")
+```
+- ArrayAccess holds the code peek and poke share, so neither repeats the other.
+- A 2D array is stored as one flat list. This keeps one code path for 1D and 2D.
+- Sizes are expressions, so `array int nums size` works, and are checked when the line runs.
+
+#### Code given
+| File | What it does | Commit |
+|---|---|---|
+| `BOOSE\Commands\ArrayVariable.cs` | Array declaration, elements, bounds checking | `8321872` |
+| `BOOSE\Commands\ArrayAccess.cs` | Shared base class for peek and poke | `8321872` |
+| `BOOSE\Commands\Poke.cs`, `Peek.cs` | Write and read one element | `8321872` |
+| `BOOSE\BOOSEarchitecture\StoredProgram.cs` | Array names can't be used directly in expressions | `8321872` |
+| `BOOSE\BOOSEarchitecture\CommandFactory.cs` | Registers array, poke and peek | `1f1c94a` |
+| `BOOSETests\ArrayTests.cs`, `ExampleProgramTests.cs` | Unit tests and the two array examples | `ce5917f` |
+
+#### Assumptions and odd points
+1. At most two dimensions, and at most 1,000,000 elements per size, to stop a typing
+   mistake from using all the memory.
+2. An int array truncates values stored in it, the same as an int variable.
+3. Using an array name in an expression (`write nums`) is an error; peek must be used.
+
+### Critique
+**What worked:** Both array examples pass as unit tests: 3restrictedArrays draws a circle
+of radius 99 and writes £99.99, both read from arrays. The 3unrestrictedArrays file says
+"you will need to replace the Array class", but because this year everything is written
+from scratch, it ran without changes. 97 unit tests pass.
+
+**Problems and flaws I found:**
+1. **I missed a file again.** In 8321872, CommandFactory.cs wasn't saved, so `array`,
+   `poke` and `peek` weren't registered and the array programs would have failed with
+   "No such command". The commit showed 5 files instead of 6; 1f1c94a fixed it. I now
+   count the files in `git status` before committing.
+2. **The total size isn't limited.** Each size is limited to 1,000,000, but a 2D array of
+   1,000,000 × 1,000,000 overflows the multiplication. The total should also be limited.
+3. **The 2D size uses a comma** (`10,2`), which differs from how indexes look in most
+   languages. It follows the comma style of the other BOOSE commands.
+4. **peek and poke use different orders.** poke is `array index = value`, peek is
+   `variable = array index`. That follows the BOOSE guide, but it's easy to mix up.
+5. **The array check is in two places.** StoredProgram.GetValue and Peek both check for
+   ArrayVariable. A single helper would be tidier.
+6. **Fractional indexes are rejected, not rounded.** `peek x = nums 2.5` is an error.
+   That's deliberate, but drawing parameters round, so it's another inconsistency.
+
+### Commit
+- Add arrays with peek and poke, including two-dimensional arrays and bounds checking
+- Register the array, poke and peek commands in the factory (missed in the previous commit)
+- Add unit tests for arrays, peek and poke, and run the 2Variables array examples

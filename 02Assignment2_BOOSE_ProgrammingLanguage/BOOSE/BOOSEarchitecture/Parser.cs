@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using BOOSE.Commands;
 using BOOSE.Exceptions;
 using BOOSE.Interfaces;
@@ -12,6 +13,9 @@ namespace BOOSE.BOOSEarchitecture
     {
         /// <summary>The factory name used for assignment lines such as "x = x + 1".</summary>
         public const string AssignmentCommand = "assign";
+
+        /// <summary>Matches a line that starts with a variable name followed by "=" (but not "=="), e.g. "x = 5" or "x=5".</summary>
+        private static readonly Regex AssignmentPattern = new("^[A-Za-z_][A-Za-z0-9_]*\\s*=(?!=)");
 
         private readonly ICommandFactory factory;
         private readonly StoredProgram storedProgram;
@@ -45,9 +49,9 @@ namespace BOOSE.BOOSEarchitecture
 
             string commandType = word;
             string parameters = rest;
-            if (rest.StartsWith('='))
+            if (AssignmentPattern.IsMatch(trimmed))
             {
-                commandType = AssignmentCommand;   // "x = x + 1": the whole line goes to the assignment command
+                commandType = AssignmentCommand;   // "x = x + 1" or "x=5": the whole line goes to the assignment command
                 parameters = trimmed;
             }
 
