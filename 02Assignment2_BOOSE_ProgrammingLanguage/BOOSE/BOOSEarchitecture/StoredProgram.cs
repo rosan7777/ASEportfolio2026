@@ -17,6 +17,15 @@ namespace BOOSE.BOOSEarchitecture
         private readonly Dictionary<string, Evaluation> variables = new(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, Method> methods = new(StringComparer.OrdinalIgnoreCase);
 
+        /// <summary>The default for <see cref="MaxSteps"/>: one million commands.</summary>
+        public const int DefaultMaxSteps = 1_000_000;
+
+        /// <summary>
+        /// The most commands one run may execute before it is stopped. This catches loops that
+        /// never end (e.g. "while 1 = 1"), which would otherwise freeze the program.
+        /// </summary>
+        public int MaxSteps { get; set; } = DefaultMaxSteps;
+
         /// <summary>The program counter: index of the next command to execute.</summary>
         public int PC { get; set; }
 
@@ -41,7 +50,7 @@ namespace BOOSE.BOOSEarchitecture
             Canvas = canvas ?? throw new ArgumentNullException(nameof(canvas));
         }
 
-        /// <summary>Removes all commands and variables so a new program can be parsed.</summary>
+        /// <summary>Removes all commands, variables and methods so a new program can be parsed.</summary>
         public void Clear()
         {
             commands.Clear();
@@ -72,6 +81,7 @@ namespace BOOSE.BOOSEarchitecture
                 throw new StoredProgramException($"Variable '{Variable.VarName}' has already been declared.");
             variables[Variable.VarName] = Variable;
         }
+
         /// <summary>Registers a method so that call commands can find it.</summary>
         /// <param name="method">The method to add.</param>
         /// <exception cref="StoredProgramException">Thrown if a method with this name already exists.</exception>
@@ -186,15 +196,18 @@ namespace BOOSE.BOOSEarchitecture
 
         /// <summary>
         /// Runs the program from the start. The PC is moved on before each command executes,
-        /// so jump commands can change it.
+        /// so jump commands can change it. The run is stopped after <see cref="MaxSteps"/> commands.
         /// </summary>
-        /// <exception cref="StoredProgramException">Thrown with the line number if a command fails.</exception>
+        /// <exception cref="StoredProgramException">Thrown with the line number if a command fails or the step limit is reached.</exception>
         public void Run()
         {
             ResetProgram();
+            int steps = 0;
             while (Commandsleft())
             {
                 Command current = commands[PC];
+                if (++steps > MaxSteps)
+                    throw new StoredProgramException($"Runtime error at line {current.LineNumber}: the program was stopped after {MaxSteps} steps. Is there a loop that never ends?");
                 PC++;
                 try
                 {
