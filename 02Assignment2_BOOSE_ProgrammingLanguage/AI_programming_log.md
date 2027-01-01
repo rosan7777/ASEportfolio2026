@@ -887,3 +887,104 @@ from scratch, it ran without changes. 97 unit tests pass.
 - Add arrays with peek and poke, including two-dimensional arrays and bounds checking
 - Register the array, poke and peek commands in the factory (missed in the previous commit)
 - Add unit tests for arrays, peek and poke, and run the 2Variables array examples
+
+
+
+---
+## Entry 11 – 1 Jan 2027 – feature3-selection-iteration: if, else, while and for (Claude Opus 5.5)
+### Prompt
+Add selection and iteration to BOOSE as shown in the guide and the 3IfsAndLoops examples:
+`if condition` with optional `else if condition` and `else`, closed by `end if`;
+`while condition` ... `end while`; and `for variable = start to end [step amount]` ...
+`end for`, where the step can be negative. Blocks must nest, and ifs must work inside
+loops. Unmatched or wrongly closed blocks must be syntax errors with line numbers; a for
+step of 0 must be a runtime error. The parser should not need to change when new block
+types (such as methods) are added later. Write unit tests and run all six examples.
+
+### Response
+#### Design
+```
+ My own interfaces
+   IBlockStart   a command that opens a block (if, while, for)
+                 - its block type, its line number
+                 - told by the parser which "end" closes it
+                 - decides what happens when its "end" is reached
+   IJumpTarget   somewhere an if can jump to when its condition is false
+                 (else, else if, end if)
+
+ Command
+   |- ConditionalCommand (abstract)   one condition, parsed at compile time
+   |     |- If      true: carry on;  false: jump to its first else / else if / end if
+   |     |- While   false: jump past end while;  at end while: go back and check again
+   |- For     sets the counter, checks the range;  at end for: add the step, loop again
+   |- Else    reached by running on: skip to end if;  reached by a jump: run, or try next
+   |- End     asks the block that opened it what to do next
+
+ Parser: a stack of open blocks
+   block start -> push     else -> attach to the if on top     end -> must match the top, pop
+   anything still open at the end of the program -> "has no matching end" error
+```
+- Every command now knows its Index (its position in the program), so jumps are just
+  changes to the program counter.
+- The parser only knows about the IBlockStart interface, not If, While or For, so a new
+  block type can be added without changing how blocks are matched.
+- An if jumps to the next branch through IJumpTarget, so it doesn't need to know whether
+  the next line is an else if, an else or an end if.
+- A for loop counter that hasn't been declared is declared as an int automatically, and
+  two loops can share the same counter name.
+
+#### Code given
+| File | What it does | Commit |
+|---|---|---|
+| 6 files containing the £ sign | Saved again as UTF-8 so the £ displays on GitHub | `ea018ff` |
+| `BOOSE\Interfaces\IBlockStart.cs`, `IJumpTarget.cs` | My own interfaces for blocks and jump targets | `3ca8da4` |
+| `BOOSE\Commands\End.cs` | end if / end while / end for | `3ca8da4` |
+| `BOOSE\Commands\Command.cs` | New Index property | `3ca8da4` |
+| `BOOSE\Commands\ConditionalCommand.cs` | Shared condition handling | `86c6240` |
+| `BOOSE\Commands\If.cs`, `Else.cs` | if, else if and else | `86c6240` |
+| `BOOSE\Commands\While.cs`, `For.cs` | The two loops | `86c6240` |
+| `BOOSE\BOOSEarchitecture\CommandFactory.cs` | Registers if, else, while, for and end | `86c6240` |
+| `BOOSE\BOOSEarchitecture\Parser.cs` | Matches blocks with a stack; block errors | `8f9ab7a` |
+| `BOOSETests\IfTests.cs`, `WhileTests.cs`, `ForTests.cs`, `ExampleProgramTests.cs` | Unit tests and the six examples | `461b49a`, `60021e3` |
+
+#### Assumptions and odd points
+1. A condition can be a comparison (true/false) or a number, where anything other than 0
+   counts as true. Text as a condition is a runtime error.
+2. A for loop's end and step are worked out once when the loop starts, so changing them
+   inside the loop has no effect. The counter itself can be changed inside the loop.
+3. The end value is included when it is reached exactly (`for i = 1 to 3` runs 3 times).
+4. After a for loop, the counter holds the first value past the end (4 in the example above).
+
+### Critique
+**What worked:** All six 3IfsAndLoops examples run. 1unrestrictedIfs takes the outer else
+(green circle and square), 2unrestrictedWhiles draws 7 shrinking circles and 4 shrinking
+squares, and 3unrestrictedFors runs its three loops (41 circles, including the one that
+counts down with a negative step). I also tested a program in the app with a while loop
+followed by a for loop containing an if/else: it drew 7 circles, then a row of 5 with the
+3rd one red. 140 unit tests pass.
+
+**Problems and flaws I found:**
+1. **A file was pasted three times.** In 461b49a, WhileTests.cs contained the whole class
+   three times, so the test project didn't build on that commit. 60021e3 fixed it. I
+   committed without reading the test summary; I now wait for the total before committing.
+2. **There is no protection against infinite loops.** `while 1 = 1` never ends, and the
+   app freezes, because the program runs on the same thread as the window. A limit on
+   the number of steps, or running in the background, is needed (planned for the
+   miscellaneous section).
+3. **One mistake can cause a second error message.** If an `if` line has an error (e.g. an
+   undeclared variable), it isn't added, so its `end if` is then reported as "without a
+   matching if" as well.
+4. **Errors aren't listed in line order.** "No matching end" errors are added at the end of
+   the list, after errors from later lines.
+5. **A for loop with an int counter and a fractional step** (`step 0.5`) never moves,
+   because the int drops the .5 every time, so the loop never ends.
+6. **Single `=` in a condition** (`if i = 3`) is a comparison here but an assignment at the
+   start of a line. It works, but a user could confuse the two.
+
+### Commit
+- Save the source files that contain the £ sign as UTF-8 so it displays correctly on GitHub
+- Add IBlockStart and IJumpTarget interfaces, the end command, and a command Index for jumps
+- Add if, else, else if, while and for commands with a shared ConditionalCommand base class
+- Match if, else, while and for blocks with their end lines in the parser, with clear block errors
+- Add unit tests for if, else if, else, while and for, and run all six 3IfsAndLoops examples
+- Fix WhileTests.cs: remove the class that was pasted three times, so the tests build
