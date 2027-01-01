@@ -159,4 +159,57 @@ public sealed class ExampleProgramTests
         Assert.AreEqual(150, canvas.Circles[0].Radius);
         Assert.AreEqual((200, 200, 55, 55), canvas.Rects[0]);
     }
+
+    /// <summary>Every 5miscellaneous example compiles and runs without errors.</summary>
+    /// <param name="file">The example file inside BOOSEexamplePrograms.</param>
+    [TestMethod]
+    [DataRow("5miscellaneous/1unrestrictedProgramsize.boose")]
+    [DataRow("5miscellaneous/bar_chart.boose")]
+    [DataRow("5miscellaneous/bulls_eye.boose")]
+    [DataRow("5miscellaneous/color_ramp.boose")]
+    public void MiscellaneousProgram_RunsWithoutErrors(string file)
+    {
+        TestRunner.RunFile(file);
+    }
+
+    /// <summary>1unrestrictedProgramsize draws all 10 circles and both squares at the end of the program.</summary>
+    [TestMethod]
+    public void ProgramSize_DrawsEverything()
+    {
+        FakeCanvas canvas = TestRunner.RunFile("5miscellaneous/1unrestrictedProgramsize.boose");
+
+        Assert.AreEqual(10, canvas.Circles.Count);
+        Assert.AreEqual(2, canvas.Rects.Count);
+    }
+
+    /// <summary>bar_chart draws 6 bars, writes each score under its bar, then the title.</summary>
+    [TestMethod]
+    public void BarChart_DrawsSixBarsAndLabels()
+    {
+        FakeCanvas canvas = TestRunner.RunFile("5miscellaneous/bar_chart.boose");
+
+        CollectionAssert.AreEqual(new[] { 90, 164, 120, 190, 60, 148 }, canvas.Rects.Select(r => r.Height).ToArray());
+        CollectionAssert.AreEqual(new[] { "45", "82", "60", "95", "30", "74", "Student Score Distribution" }, canvas.Texts.Select(t => t.Text).ToArray());
+    }
+
+    /// <summary>bulls_eye draws 8 rings from 160 down to 20 and writes the area and ring count.</summary>
+    [TestMethod]
+    public void BullsEye_DrawsEightRings()
+    {
+        FakeCanvas canvas = TestRunner.RunFile("5miscellaneous/bulls_eye.boose");
+
+        CollectionAssert.AreEqual(new[] { 160, 140, 120, 100, 80, 60, 40, 20 }, canvas.Circles.Select(c => c.Radius).ToArray());
+        Assert.AreEqual("Outer Area: 80424.704", canvas.Texts[0].Text);
+        Assert.AreEqual("Rings drawn: 8", canvas.Texts[1].Text);
+    }
+
+    /// <summary>color_ramp draws 9 circles and the green channel ends at 225.</summary>
+    [TestMethod]
+    public void ColorRamp_EndsWithGreen225()
+    {
+        FakeCanvas canvas = TestRunner.RunFile("5miscellaneous/color_ramp.boose");
+
+        Assert.AreEqual(9, canvas.Circles.Count);
+        Assert.AreEqual("Final Green Channel: 225", canvas.Texts[0].Text);
+    }
 }
