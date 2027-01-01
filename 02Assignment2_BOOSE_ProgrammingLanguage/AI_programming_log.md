@@ -988,3 +988,88 @@ followed by a for loop containing an if/else: it drew 7 circles, then a row of 5
 - Match if, else, while and for blocks with their end lines in the parser, with clear block errors
 - Add unit tests for if, else if, else, while and for, and run all six 3IfsAndLoops examples
 - Fix WhileTests.cs: remove the class that was pasted three times, so the tests build
+
+
+
+---
+## Entry 12 – 1 Jan 2027 – feature4-methods: method, end method and call (Claude Opus 5.5)
+### Prompt
+Add methods as shown in the BOOSE guide: `method int testMethod int one, int two` ...
+`end method`, called with `call testMethod 10 15`. The method's result is set by assigning
+to the method's name inside the body, and read afterwards by using that name
+(`write testMethod`). The body must not run when the program reaches the definition, only
+when it is called, and the program must carry on after the call. Calling an undefined
+method or passing the wrong number of values must be syntax errors. Methods should work
+with the existing block matching, not need a second parser. Write unit tests and run the
+4Methods examples.
+
+### Response
+#### Design
+```
+ Method (a block, through my own IBlockStart interface)
+   compile:  read the return type (optional), the name and the parameters
+             declare a variable for the result (same name as the method)
+             declare a variable for each parameter, register the method
+   reached by running on:   skip the whole body (jump past end method)
+   called:   save the parameters' old values and where to return to (a stack of calls)
+             set the parameters, jump into the body
+   at end method:  put the old parameter values back, return to the line after the call
+
+ Call
+   compile:  find the method, split the values, check the count, parse each value
+   run:      work out the values, then ask the method to start
+
+ Parser: nothing new was needed to match method / end method, because it only knows
+         IBlockStart. One new rule: a method can't be defined inside another block.
+```
+- The result is a normal int or real variable, so any command can use it after the call.
+- Saving and restoring parameter values on every call means a method can call itself
+  (recursion). A limit of 1,000 waiting calls stops runaway recursion with a clear error.
+- Values in a call can be separated by spaces (as in the guide) or by commas; a method
+  with one parameter takes the whole text as one expression.
+
+#### Code given
+| File | What it does | Commit |
+|---|---|---|
+| `BOOSE\Commands\Method.cs` | Method definition, calls, return value, saved parameters | `39c76c2` |
+| `BOOSE\Commands\Call.cs` | call name values | `39c76c2` |
+| `BOOSE\Commands\End.cs` | Also accepts end method | `39c76c2` |
+| `BOOSE\BOOSEarchitecture\StoredProgram.cs` | Keeps a list of the program's methods | `39c76c2` |
+| `BOOSE\BOOSEarchitecture\CommandFactory.cs` | Registers method and call | `39c76c2` |
+| `BOOSE\BOOSEarchitecture\Parser.cs` | A method can't be inside a loop or an if | `e99ac75` |
+| `BOOSETests\MethodTests.cs`, `ExampleProgramTests.cs` | Unit tests and the two 4Methods examples | `f67a06b` |
+
+#### Assumptions and odd points
+1. The return type is optional. Without it, the method returns nothing and no result
+   variable is made.
+2. Parameters are int or real only (no arrays).
+3. A method must be defined before the line that calls it.
+4. Variables declared inside a method body are global, like every other variable.
+
+### Critique
+**What worked:** Both 4Methods examples run. 1unrestrictedMethods writes 150, draws a circle
+of radius 150 using the method's result, then draws the 55 by 55 square from the global
+variable. A factorial method that calls itself gives 120 for 5, which shows the saved
+parameter values work. The parser matched method / end method with no change to the
+matching code, which shows the IBlockStart interface paid off. 156 unit tests pass.
+
+**Problems and flaws I found:**
+1. **The first version split `call ring i * 10` into three values.** Splitting on spaces
+   (as the guide does) breaks expressions with spaces. My unit test caught this before I
+   committed; a one-parameter method now takes the whole text, and commas can be used
+   for more than one value. A call like `call area w * 2 h` is still ambiguous.
+2. **Parameters aren't really local.** They're global variables whose values are saved
+   and restored. A parameter name can't be reused as a global variable name, and a
+   variable declared inside the body is visible everywhere.
+3. **The result is shared.** The result variable is global, so a recursive method must
+   use the result of the inner call straight away, before calling again.
+4. **Methods must come before their calls.** A language with real functions would allow
+   a call to a method defined lower down; here that is a "not defined" syntax error.
+5. **There's no early return.** The body always runs to `end method`.
+6. **The test summary was missing from my screenshot** before I committed the tests, so I
+   ran the tests again separately to confirm 156 pass.
+
+### Commit
+- Add method and call commands with return values, parameters and recursion support
+- Report a syntax error when a method is defined inside a loop or an if
+- Add unit tests for methods, calls and recursion, and run both 4Methods examples

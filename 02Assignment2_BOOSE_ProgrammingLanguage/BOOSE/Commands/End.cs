@@ -4,13 +4,13 @@ using BOOSE.Interfaces;
 namespace BOOSE.Commands
 {
     /// <summary>
-    /// BOOSE command "end if", "end while" or "end for". The parser links it to the command
+    /// BOOSE command "end if", "end while", "end for" or "end method". The parser links it to the command
     /// that opened the block. When it runs, it lets that command decide what happens next:
     /// a loop jumps back, an if just carries on.
     /// </summary>
     public class End : Command, IJumpTarget
     {
-        private static readonly string[] BlockTypes = { "if", "while", "for" };
+        private static readonly string[] BlockTypes = { "if", "while", "for", "method" };
 
         /// <summary>The kind of block this line closes, e.g. "while".</summary>
         public string BlockType { get; private set; } = string.Empty;
@@ -26,7 +26,7 @@ namespace BOOSE.Commands
             BlockType = ParameterList.ToLowerInvariant();
         }
 
-        /// <summary>Checks that end is followed by if, while or for.</summary>
+        /// <summary>Checks that end is followed by if, while, for or method.</summary>
         /// <param name="Parameters">One parameter: the block type.</param>
         /// <exception cref="CommandException">Thrown if it isn't one of the known block types.</exception>
         public override void CheckParameters(string[] Parameters)

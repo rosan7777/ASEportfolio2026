@@ -15,6 +15,7 @@ namespace BOOSE.BOOSEarchitecture
     {
         private readonly List<Command> commands = new();
         private readonly Dictionary<string, Evaluation> variables = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, Method> methods = new(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>The program counter: index of the next command to execute.</summary>
         public int PC { get; set; }
@@ -45,6 +46,7 @@ namespace BOOSE.BOOSEarchitecture
         {
             commands.Clear();
             variables.Clear();
+            methods.Clear();
             PC = 0;
         }
 
@@ -69,6 +71,36 @@ namespace BOOSE.BOOSEarchitecture
             if (variables.ContainsKey(Variable.VarName))
                 throw new StoredProgramException($"Variable '{Variable.VarName}' has already been declared.");
             variables[Variable.VarName] = Variable;
+        }
+        /// <summary>Registers a method so that call commands can find it.</summary>
+        /// <param name="method">The method to add.</param>
+        /// <exception cref="StoredProgramException">Thrown if a method with this name already exists.</exception>
+        public void AddMethod(Method method)
+        {
+            if (method == null || string.IsNullOrWhiteSpace(method.Name))
+                throw new StoredProgramException("A method must have a name.");
+            if (methods.ContainsKey(method.Name))
+                throw new StoredProgramException($"Method '{method.Name}' has already been defined.");
+            methods[method.Name] = method;
+        }
+
+        /// <summary>Returns true if a method with this name has been defined.</summary>
+        /// <param name="name">The method name.</param>
+        /// <returns>True if the method exists.</returns>
+        public bool MethodExists(string name)
+        {
+            return !string.IsNullOrWhiteSpace(name) && methods.ContainsKey(name.Trim());
+        }
+
+        /// <summary>Returns the method with this name.</summary>
+        /// <param name="name">The method name.</param>
+        /// <returns>The method.</returns>
+        /// <exception cref="StoredProgramException">Thrown if the method does not exist.</exception>
+        public Method GetMethod(string name)
+        {
+            if (!MethodExists(name))
+                throw new StoredProgramException($"Method '{name}' has not been defined.");
+            return methods[name.Trim()];
         }
 
         /// <summary>Returns true if a variable with this name has been declared.</summary>

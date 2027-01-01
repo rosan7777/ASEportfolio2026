@@ -75,6 +75,8 @@ namespace BOOSE.BOOSEarchitecture
             Register("while", () => new While());
             Register("for", () => new For());
             Register("end", () => new End());
+            Register("method", () => new Method());
+            Register("call", () => new Call());
         }
     }
 }
