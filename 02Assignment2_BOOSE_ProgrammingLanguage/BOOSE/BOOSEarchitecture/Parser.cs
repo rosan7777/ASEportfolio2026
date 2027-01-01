@@ -8,7 +8,7 @@ namespace BOOSE.BOOSEarchitecture
     /// <summary>
     /// Turns BOOSE program text into compiled commands stored in a StoredProgram.
     /// Matches blocks (if/else/end if, while/end while, for/end for, method/end method) using a stack, and
-    /// collects every syntax error with its line number before reporting them together.
+    /// collects every syntax error with its line number before reporting them together, in line order.
     /// </summary>
     public class Parser : IParser
     {
@@ -79,7 +79,7 @@ namespace BOOSE.BOOSEarchitecture
         {
             storedProgram.Clear();
             openBlocks.Clear();
-            var errors = new List<string>();
+            var errors = new List<(int Line, string Message)>();
             string[] lines = (program ?? string.Empty).Split('\n');
 
             for (int i = 0; i < lines.Length; i++)
@@ -94,16 +94,18 @@ namespace BOOSE.BOOSEarchitecture
                 }
                 catch (BOOSEException ex)
                 {
-                    errors.Add($"Line {currentLine}: {ex.Message}");
+                    errors.Add((currentLine, ex.Message));
+                    OpenFailedBlock(line);
                 }
             }
 
-            foreach (IBlockStart block in openBlocks.Reverse())
-                errors.Add($"Line {block.LineNumber}: '{block.BlockType}' has no matching 'end {block.BlockType}'.");
+            foreach (IBlockStart block in openBlocks.Reverse().Where(b => b is not FailedBlock))
+                errors.Add((block.LineNumber, $"'{block.BlockType}' has no matching 'end {block.BlockType}'."));
             openBlocks.Clear();
 
             if (errors.Count > 0)
-                throw new ParserException(string.Join(Environment.NewLine, errors));
+                throw new ParserException(string.Join(Environment.NewLine,
+                    errors.OrderBy(e => e.Line).Select(e => $"Line {e.Line}: {e.Message}")));
         }
 
         /// <summary>
@@ -117,6 +119,8 @@ namespace BOOSE.BOOSEarchitecture
             switch (command)
             {
                 case Else branch:
+                    if (openBlocks.Count > 0 && openBlocks.Peek() is FailedBlock { BlockType: "if" })
+                        break;   // the if had its own error; don't report a second one for its else
                     if (openBlocks.Count == 0 || openBlocks.Peek() is not If ifCommand)
                         throw new ParserException("'else' without a matching 'if'.");
                     ifCommand.AddBranch(branch);
@@ -132,6 +136,7 @@ namespace BOOSE.BOOSEarchitecture
                     end.Start = start;
                     start.Close(end);
                     break;
+
                 case Method:
                     if (openBlocks.Count > 0)
                         throw new ParserException($"A method can't be defined inside the '{openBlocks.Peek().BlockType}' on line {openBlocks.Peek().LineNumber}.");
@@ -141,6 +146,52 @@ namespace BOOSE.BOOSEarchitecture
                 case IBlockStart block:
                     openBlocks.Push(block);
                     break;
+            }
+        }
+
+        /// <summary>
+        /// When a line that opens a block (if, while, for or method) has an error, it isn't added
+        /// to the program. A placeholder is opened instead, so its "end" line still matches and
+        /// doesn't cause a second, confusing error.
+        /// </summary>
+        /// <param name="line">The line that had the error.</param>
+        private void OpenFailedBlock(string line)
+        {
+            string word = line.Split((char[]?)null, 2, StringSplitOptions.RemoveEmptyEntries)[0].ToLowerInvariant();
+            if (word is "if" or "while" or "for" or "method")
+                openBlocks.Push(new FailedBlock(word, currentLine));
+        }
+
+        /// <summary>
+        /// Stands in for a block-opening line that had a syntax error, so that the rest of the
+        /// program can still be checked. The program never runs while one of these exists.
+        /// </summary>
+        private sealed class FailedBlock : IBlockStart
+        {
+            /// <summary>Creates a placeholder for the failed line.</summary>
+            /// <param name="blockType">The block word, e.g. "if".</param>
+            /// <param name="lineNumber">The line that had the error.</param>
+            public FailedBlock(string blockType, int lineNumber)
+            {
+                BlockType = blockType;
+                LineNumber = lineNumber;
+            }
+
+            /// <summary>The block word, e.g. "if".</summary>
+            public string BlockType { get; }
+
+            /// <summary>The line that had the error.</summary>
+            public int LineNumber { get; }
+
+            /// <summary>Does nothing: the failed block has nothing to link.</summary>
+            /// <param name="end">The end command.</param>
+            public void Close(End end)
+            {
+            }
+
+            /// <summary>Does nothing: a program with errors never runs.</summary>
+            public void OnEnd()
+            {
             }
         }
     }
