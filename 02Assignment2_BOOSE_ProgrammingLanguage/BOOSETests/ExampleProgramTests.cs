@@ -138,4 +138,25 @@ public sealed class ExampleProgramTests
         Assert.AreEqual(600, canvas.Circles[20].Radius);
         Assert.AreEqual(200, canvas.Circles[^1].Radius);
     }
+
+    /// <summary>Both 4Methods examples compile and run without errors (the restricted one is only a comment).</summary>
+    /// <param name="file">The example file inside BOOSEexamplePrograms.</param>
+    [TestMethod]
+    [DataRow("4Methods/1restrictedMethods.boose")]
+    [DataRow("4Methods/1unrestrictedMethods.boose")]
+    public void MethodsProgram_RunsWithoutErrors(string file)
+    {
+        TestRunner.RunFile(file);
+    }
+
+    /// <summary>1unrestrictedMethods writes and draws the method result 150, then a 55 by 55 square.</summary>
+    [TestMethod]
+    public void UnrestrictedMethods_UsesReturnValue()
+    {
+        FakeCanvas canvas = TestRunner.RunFile("4Methods/1unrestrictedMethods.boose");
+
+        Assert.AreEqual("150", canvas.Texts[0].Text);
+        Assert.AreEqual(150, canvas.Circles[0].Radius);
+        Assert.AreEqual((200, 200, 55, 55), canvas.Rects[0]);
+    }
 }
