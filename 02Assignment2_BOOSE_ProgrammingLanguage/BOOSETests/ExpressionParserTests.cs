@@ -1,4 +1,4 @@
-using BOOSE.Exceptions;
+ï»¿using BOOSE.Exceptions;
 using BOOSE.Expressions;
 
 namespace BOOSETests;
@@ -45,7 +45,7 @@ public sealed class ExpressionParserTests
     {
         var scope = new DictionaryScope().With("y", 99.99);
 
-        Assert.AreEqual("£99.99", Eval("\"£\" + y", scope));
+        Assert.AreEqual("Â£99.99", Eval("\"Â£\" + y", scope));
     }
 
     /// <summary>Comparisons give true or false.</summary>

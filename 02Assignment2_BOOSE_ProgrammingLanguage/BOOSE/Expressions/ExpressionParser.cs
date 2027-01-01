@@ -1,10 +1,10 @@
-using System.Globalization;
+﻿using System.Globalization;
 using BOOSE.Exceptions;
 
 namespace BOOSE.Expressions
 {
     /// <summary>
-    /// Turns expression text such as "2 * pi * radius" or "\"�\" + y" into a tree of
+    /// Turns expression text such as "2 * pi * radius" or "\"£\" + y" into a tree of
     /// <see cref="ExpressionNode"/>s. It splits the text into tokens, then uses recursive descent,
     /// so * and / are done before + and -, and brackets are done first.
     /// Supported: numbers, "text", variable names, + - * / %, brackets, comparisons

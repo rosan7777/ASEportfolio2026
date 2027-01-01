@@ -24,6 +24,13 @@ namespace BOOSE.Commands
         /// <summary>The 1-based line number of this command in the source program, used in error messages.</summary>
         public int LineNumber { get; set; }
 
+        /// <summary>
+        /// The position of this command in the stored program (0 for the first command).
+        /// Set by the parser when the command is added, so blocks such as if and while know
+        /// where to jump.
+        /// </summary>
+        public int Index { get; set; }
+
         /// <summary>The canvas of this command's program, for drawing commands to use.</summary>
         /// <exception cref="CommandException">Thrown if the program has no canvas.</exception>
         protected ICanvas Canvas => Program.Canvas ?? throw new CommandException("No canvas has been set for this program.");

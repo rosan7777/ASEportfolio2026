@@ -1,4 +1,4 @@
-namespace BOOSETests;
+ï»¿namespace BOOSETests;
 
 /// <summary>
 /// Runs the tutor's example BOOSE programs from the BOOSEexamplePrograms folder.
@@ -81,13 +81,61 @@ public sealed class ExampleProgramTests
         Assert.AreEqual("174.044086", canvas.Texts[1].Text);
     }
 
-    /// <summary>3restrictedArrays draws a circle of radius 99 and writes £99.99, both read from arrays.</summary>
+    /// <summary>3restrictedArrays draws a circle of radius 99 and writes Â£99.99, both read from arrays.</summary>
     [TestMethod]
     public void RestrictedArrays_UsesArrayValues()
     {
         FakeCanvas canvas = TestRunner.RunFile("2Variables/3restrictedArrays.boose");
 
         Assert.AreEqual(99, canvas.Circles[0].Radius);
-        Assert.AreEqual("£99.99", canvas.Texts[0].Text);
+        Assert.AreEqual("Â£99.99", canvas.Texts[0].Text);
+    }
+
+    /// <summary>Every 3IfsAndLoops example (ifs, whiles and fors) compiles and runs without errors.</summary>
+    /// <param name="file">The example file inside BOOSEexamplePrograms.</param>
+    [TestMethod]
+    [DataRow("3IfsAndLoops/1restrictedIfs.boose")]
+    [DataRow("3IfsAndLoops/1unrestrictedIfs.boose")]
+    [DataRow("3IfsAndLoops/2restriclesWhiles.boose")]
+    [DataRow("3IfsAndLoops/2unrestrictedWhiles.boose")]
+    [DataRow("3IfsAndLoops/3restrictedFors.boose")]
+    [DataRow("3IfsAndLoops/3unrestrictedFors.boose")]
+    public void IfsAndLoopsProgram_RunsWithoutErrors(string file)
+    {
+        TestRunner.RunFile(file);
+    }
+
+    /// <summary>1unrestrictedIfs (control = 50) takes the outer else: a green circle of 100 and a rect of 100.</summary>
+    [TestMethod]
+    public void UnrestrictedIfs_TakesElseBranch()
+    {
+        FakeCanvas canvas = TestRunner.RunFile("3IfsAndLoops/1unrestrictedIfs.boose");
+
+        Assert.AreEqual(100, canvas.Circles.Single().Radius);
+        Assert.AreEqual((0, 0, 100, 100), canvas.Rects.Single());
+        Assert.AreEqual((0, 255, 0), canvas.Colour);
+    }
+
+    /// <summary>2unrestrictedWhiles draws 7 shrinking circles, then 4 shrinking squares.</summary>
+    [TestMethod]
+    public void UnrestrictedWhiles_DrawsShrinkingShapes()
+    {
+        FakeCanvas canvas = TestRunner.RunFile("3IfsAndLoops/2unrestrictedWhiles.boose");
+
+        CollectionAssert.AreEqual(new[] { 150, 135, 120, 105, 90, 75, 60 }, canvas.Circles.Select(c => c.Radius).ToArray());
+        CollectionAssert.AreEqual(new[] { 50, 40, 30, 20 }, canvas.Rects.Select(r => r.Width).ToArray());
+    }
+
+    /// <summary>3unrestrictedFors runs three loops: 10 circles up, 10 down, then 21 more.</summary>
+    [TestMethod]
+    public void UnrestrictedFors_RunsAllThreeLoops()
+    {
+        FakeCanvas canvas = TestRunner.RunFile("3IfsAndLoops/3unrestrictedFors.boose");
+
+        Assert.AreEqual(41, canvas.Circles.Count);
+        Assert.AreEqual(10, canvas.Circles[0].Radius);
+        Assert.AreEqual(200, canvas.Circles[10].Radius);
+        Assert.AreEqual(600, canvas.Circles[20].Radius);
+        Assert.AreEqual(200, canvas.Circles[^1].Radius);
     }
 }

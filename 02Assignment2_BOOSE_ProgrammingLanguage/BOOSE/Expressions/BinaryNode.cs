@@ -1,9 +1,9 @@
-using BOOSE.Exceptions;
+﻿using BOOSE.Exceptions;
 
 namespace BOOSE.Expressions
 {
     /// <summary>
-    /// Two values joined by an operator, e.g. width * height, "�" + price or count &lt; 10.
+    /// Two values joined by an operator, e.g. width * height, "£" + price or count &lt; 10.
     /// Arithmetic gives a number, comparisons give true/false, and + with text joins the text.
     /// </summary>
     public class BinaryNode : ExpressionNode
