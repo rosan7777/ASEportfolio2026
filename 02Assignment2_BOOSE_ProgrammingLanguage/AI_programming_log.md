@@ -1073,3 +1073,73 @@ matching code, which shows the IBlockStart interface paid off. 156 unit tests pa
 - Add method and call commands with return values, parameters and recursion support
 - Report a syntax error when a method is defined inside a loop or an if
 - Add unit tests for methods, calls and recursion, and run both 4Methods examples
+
+
+
+---
+## Entry 13 – 1 Jan 2027 – feature5-miscellaneous: step limit, error lists, misc examples (Claude Opus 5.5)
+### Prompt
+Check that the 5miscellaneous example programs (program size, bar chart, bullseye, colour
+ramp) run, and add them as tests. Then fix two flaws from my earlier critiques: a loop that
+never ends (`while 1 = 1`) freezes the app, so stop a run after a set number of steps with
+a clear runtime error; and syntax errors are not listed in line order, and a broken block
+line (e.g. an `if` using an undeclared variable) also produces extra errors for its `else`
+and `end if`. Keep the limit changeable, and write unit tests for both fixes.
+
+### Response
+#### Design
+```
+ StoredProgram.Run
+   counts every command it executes
+   more than MaxSteps (default 1,000,000)  ->  runtime error with the line number
+                                               "Is there a loop that never ends?"
+
+ Parser.ParseProgram
+   each error is stored with its line number, then all errors are sorted by line
+   a block line (if / while / for / method) that fails to compile
+        -> a placeholder block is opened in its place (FailedBlock, using IBlockStart)
+        -> its else and end lines match the placeholder quietly, so only one error shows
+```
+- The step limit is a property, so a test (or a future settings screen) can lower or raise it.
+- The placeholder is a private class inside the parser that implements IBlockStart, so the
+  existing block-matching code handles it with no special cases except for else.
+- The four miscellaneous programs already ran before any change. They only needed tests.
+
+#### Code given
+| File | What it does | Commit |
+|---|---|---|
+| `BOOSE\BOOSEarchitecture\StoredProgram.cs` | MaxSteps limit in Run | `027248b` |
+| `BOOSE\BOOSEarchitecture\Parser.cs` | Errors in line order; FailedBlock placeholder | `493d3a2` |
+| `BOOSETests\MiscellaneousTests.cs`, `ExampleProgramTests.cs` | Unit tests and the four 5miscellaneous examples | `6a8c8af` |
+
+#### Assumptions and odd points
+1. One million steps is enough for every example program (the largest uses a few hundred),
+   while an endless loop stops within about a second.
+2. A "step" is one command executed, so a long loop body uses up the limit faster than a
+   short one.
+
+### Critique
+**What worked:** All four 5miscellaneous programs run: the bar chart draws 6 coloured bars
+with their scores, the bullseye draws 8 rings and writes "Outer Area: 80424.704", and the
+colour ramp ends with green at 225. In the app, `while 1 = 1` now stops with "the program
+was stopped after 1000000 steps" instead of freezing. A test program with three mistakes
+now shows exactly three errors, for lines 2, 7 and 8, in order. 169 unit tests pass.
+
+**Problems and flaws I found:**
+1. **My partial edit broke the build.** I first gave the Run method as a piece to swap in,
+   and an extra closing brace was left behind, so the library didn't build. Replacing the
+   whole file fixed it before anything was committed. Whole files are safer than pieces.
+2. **The app still runs on the window's thread.** A long but finite program (close to a
+   million steps) will make the window unresponsive for a moment. Running the program in
+   the background would fix this.
+3. **The step count isn't shown.** The limit can be changed in code but not from the app.
+4. **The error line for an endless loop depends on timing.** It reports whichever line the
+   limit ran out on (here the while line), not necessarily the line that causes the loop.
+5. **Only the first word decides a placeholder.** A line like `iff x < 3` is reported as an
+   unknown command, and its `end if` then gives a second error, because "iff" isn't a
+   block word.
+
+### Commit
+- Stop a program after one million steps so a loop that never ends can't freeze the app
+- List syntax errors in line order and stop a broken block line causing extra errors
+- Add tests for the step limit and error list order, and run all four 5miscellaneous examples
