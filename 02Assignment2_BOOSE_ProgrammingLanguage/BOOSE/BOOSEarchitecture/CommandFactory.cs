@@ -70,6 +70,11 @@ namespace BOOSE.BOOSEarchitecture
             Register("array", () => new ArrayVariable());
             Register("poke", () => new Poke());
             Register("peek", () => new Peek());
+            Register("if", () => new If());
+            Register("else", () => new Else());
+            Register("while", () => new While());
+            Register("for", () => new For());
+            Register("end", () => new End());
         }
     }
 }
