@@ -7,7 +7,8 @@ namespace BOOSE.BOOSEarchitecture
 {
     /// <summary>
     /// Turns BOOSE program text into compiled commands stored in a StoredProgram.
-    /// Collects every syntax error with its line number before reporting them together.
+    /// Matches blocks (if/else/end if, while/end while, for/end for) using a stack, and
+    /// collects every syntax error with its line number before reporting them together.
     /// </summary>
     public class Parser : IParser
     {
@@ -19,6 +20,7 @@ namespace BOOSE.BOOSEarchitecture
 
         private readonly ICommandFactory factory;
         private readonly StoredProgram storedProgram;
+        private readonly Stack<IBlockStart> openBlocks = new();
         private int currentLine;
 
         /// <summary>Creates a parser that uses the given factory and fills the given program.</summary>
@@ -32,7 +34,7 @@ namespace BOOSE.BOOSEarchitecture
 
         /// <summary>
         /// Parses one line: "command parameters" or "variable = expression". Creates the command,
-        /// sets and compiles it, and adds it to the program.
+        /// sets and compiles it, adds it to the program and links it into any open block.
         /// </summary>
         /// <param name="Line">One line of BOOSE code.</param>
         /// <returns>The compiled command.</returns>
@@ -62,18 +64,21 @@ namespace BOOSE.BOOSEarchitecture
             storable.LineNumber = currentLine;
             command.Set(storedProgram, parameters);
             command.Compile();
-            storedProgram.Add(storable);
+            LinkBlock(storable);
+            storable.Index = storedProgram.Add(storable);
             return command;
         }
 
         /// <summary>
-        /// Parses a whole program, one line at a time. Blank lines and lines starting with "*" are skipped.
+        /// Parses a whole program, one line at a time. Blank lines and lines starting with "*" are
+        /// skipped. Blocks left open at the end are reported as errors.
         /// </summary>
         /// <param name="program">The complete program text, lines separated by newlines.</param>
         /// <exception cref="ParserException">Thrown with every syntax error, one per line, if any were found.</exception>
         public void ParseProgram(string program)
         {
             storedProgram.Clear();
+            openBlocks.Clear();
             var errors = new List<string>();
             string[] lines = (program ?? string.Empty).Split('\n');
 
@@ -93,8 +98,45 @@ namespace BOOSE.BOOSEarchitecture
                 }
             }
 
+            foreach (IBlockStart block in openBlocks.Reverse())
+                errors.Add($"Line {block.LineNumber}: '{block.BlockType}' has no matching 'end {block.BlockType}'.");
+            openBlocks.Clear();
+
             if (errors.Count > 0)
                 throw new ParserException(string.Join(Environment.NewLine, errors));
+        }
+
+        /// <summary>
+        /// Keeps track of open blocks: a block start is pushed, an else is attached to the
+        /// innermost if, and an end is matched with the innermost block and closes it.
+        /// </summary>
+        /// <param name="command">The command just compiled.</param>
+        /// <exception cref="ParserException">Thrown for an else outside an if, or an end that doesn't match.</exception>
+        private void LinkBlock(Command command)
+        {
+            switch (command)
+            {
+                case Else branch:
+                    if (openBlocks.Count == 0 || openBlocks.Peek() is not If ifCommand)
+                        throw new ParserException("'else' without a matching 'if'.");
+                    ifCommand.AddBranch(branch);
+                    break;
+
+                case End end:
+                    if (openBlocks.Count == 0)
+                        throw new ParserException($"'end {end.BlockType}' without a matching '{end.BlockType}'.");
+                    IBlockStart start = openBlocks.Peek();
+                    if (start.BlockType != end.BlockType)
+                        throw new ParserException($"'end {end.BlockType}' found, but the '{start.BlockType}' on line {start.LineNumber} is still open.");
+                    openBlocks.Pop();
+                    end.Start = start;
+                    start.Close(end);
+                    break;
+
+                case IBlockStart block:
+                    openBlocks.Push(block);
+                    break;
+            }
         }
     }
 }
