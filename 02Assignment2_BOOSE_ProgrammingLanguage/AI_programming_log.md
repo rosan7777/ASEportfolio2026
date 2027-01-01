@@ -1143,3 +1143,81 @@ now shows exactly three errors, for lines 2, 7 and 8, in order. 169 unit tests p
 - Stop a program after one million steps so a loop that never ends can't freeze the app
 - List syntax errors in line order and stop a broken block line causing extra errors
 - Add tests for the step limit and error list order, and run all four 5miscellaneous examples
+
+
+
+---
+## Entry 14 – 1 Jan 2027 – feature6-load-save: loading and saving programs (Claude Opus 5.5)
+### Prompt
+Additional feature, part 1: let the user load a BOOSE program from a file, save the
+program to a file, and save the drawing as an image. Put the file handling in the
+library, not the form, behind an interface of my own, so it can be unit-tested and
+reused by the web version later. Report file problems with a new exception added to the
+provided BOOSE hierarchy. In the app, add Load, Save and Save image buttons, keyboard
+shortcuts, the file name in the window title, and a warning before unsaved changes are
+lost. Keep every new file plain ASCII, so the encoding problem from Entry 11 can't return.
+
+### Response
+#### Design
+```
+ Library (BOOSE)
+   IProgramStore (my own interface)   load by name, save by name, does it exist
+     |- FileProgramStore              .boose text files, written as UTF-8
+                                      empty name, missing file, file over 1 MB,
+                                      disk errors  ->  ProgramFileException
+   ProgramFileException  extends the provided BOOSEException
+
+ Desktop app (BOOSEApp)
+   Run (F5)   Load... (Ctrl+O)   Save... (Ctrl+S)   Save PNG...
+   window title:  "BOOSE Interpreter - bar_chart.boose *"   (* = unsaved changes)
+   loading or closing with unsaved changes  ->  Save / Don't save / Cancel
+```
+- The form only uses the IProgramStore interface, so a different store (e.g. browser
+  storage in the web version, or a test store) can be swapped in without changing it.
+- ProgramFileException extends BOOSEException, so the form's existing catch for
+  BOOSEException would also handle it.
+- Line endings are turned into Windows line breaks when a file is loaded, because a
+  WinForms text box shows a file with Unix line breaks as one long line.
+
+#### Code given
+| File | What it does | Commit |
+|---|---|---|
+| `BOOSE\Storage\IProgramStore.cs` | My own interface for saving and loading programs | `d0bc554` |
+| `BOOSE\Storage\FileProgramStore.cs` | Saves and loads .boose files | `d0bc554`, `ae498ac` |
+| `BOOSE\Exceptions\ProgramFileException.cs` | New exception in the BOOSE hierarchy | `d0bc554` |
+| `BOOSETests\FileProgramStoreTests.cs` | Unit tests using temporary folders | `250d92e` |
+| `BOOSEApp\Form1.cs`, `Form1.Designer.cs` | Load, Save and Save PNG buttons, shortcuts, title, warning | `0af35af` |
+
+#### Assumptions and odd points
+1. Files are saved as UTF-8 without a byte order mark, and loaded as UTF-8 (the tutor's
+   example files, which start with a byte order mark, load correctly too).
+2. The Save button always asks for a file name (like "Save As"); Ctrl+S saves straight to
+   the current file once it has one.
+3. Files over 1 MB are refused, because no real BOOSE program is that big.
+
+### Critique
+**What worked:** In the app I loaded bar_chart.boose from the examples folder: the title
+changed to show the file name and the program ran, drawing the coloured bars and scores.
+Saving, saving the drawing as a PNG and the unsaved-changes warning all worked. The nine
+new unit tests check that a program (including the £ sign) saves and loads back exactly,
+and that every kind of file problem becomes a ProgramFileException. 178 unit tests pass.
+
+**Problems and flaws I found:**
+1. **The first commit didn't build.** FileProgramStore.cs in d0bc554 had an extra closing
+   brace at the end (Visual Studio added one when the code was pasted), and the next
+   commit (250d92e) was pushed on top of it. The build error was shown but I committed
+   without reading it. ae498ac fixed it. I now run the tests on their own and read the
+   summary before typing any commit command.
+2. **The "Save image..." button label was cut off** to "Save", because the text didn't fit
+   the button. I found it by running the app and renamed it "Save PNG...".
+3. **The form itself has no unit tests.** The file logic is tested through
+   FileProgramStore, but the buttons, shortcuts and warning were only checked by hand.
+4. **A file that isn't a BOOSE program still loads.** Any text file can be loaded; the
+   mistakes only show up as syntax errors when it runs.
+5. **There's no list of recent files**, and the image is always saved at the canvas size.
+
+### Commit
+- Add IProgramStore, FileProgramStore and ProgramFileException for loading and saving programs
+- Add unit tests for saving and loading BOOSE programs with FileProgramStore
+- Fix FileProgramStore.cs: remove an extra closing brace that stopped the library building
+- Add Load, Save and Save PNG buttons with F5, Ctrl+O and Ctrl+S shortcuts and an unsaved-changes warning
