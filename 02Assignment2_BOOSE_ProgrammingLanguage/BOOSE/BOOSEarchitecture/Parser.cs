@@ -7,7 +7,7 @@ namespace BOOSE.BOOSEarchitecture
 {
     /// <summary>
     /// Turns BOOSE program text into compiled commands stored in a StoredProgram.
-    /// Matches blocks (if/else/end if, while/end while, for/end for) using a stack, and
+    /// Matches blocks (if/else/end if, while/end while, for/end for, method/end method) using a stack, and
     /// collects every syntax error with its line number before reporting them together.
     /// </summary>
     public class Parser : IParser
@@ -131,6 +131,11 @@ namespace BOOSE.BOOSEarchitecture
                     openBlocks.Pop();
                     end.Start = start;
                     start.Close(end);
+                    break;
+                case Method:
+                    if (openBlocks.Count > 0)
+                        throw new ParserException($"A method can't be defined inside the '{openBlocks.Peek().BlockType}' on line {openBlocks.Peek().LineNumber}.");
+                    openBlocks.Push((IBlockStart)command);
                     break;
 
                 case IBlockStart block:
